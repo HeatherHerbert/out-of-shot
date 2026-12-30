@@ -1,0 +1,36 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clapperboard body -->
+    <path
+        android:fillColor="#2A243D"
+        android:strokeColor="#55CDFC"
+        android:strokeWidth="3.5"
+        android:pathData="M24,42 L84,42 Q88,42 88,46 L88,78 Q88,84 82,84 L26,84 Q20,84 20,78 L20,46 Q20,42 24,42 Z" />
+    <!-- Playful tilted clapper top bar -->
+    <path
+        android:fillColor="#F7A8B8"
+        android:pathData="M20,34 L82,21 Q85,20 86,23 L88,31 Q89,34 86,35 L24,48 Q21,49 20,46 L18,38 Q17,35 20,34 Z" />
+    <!-- Stripes on clapper top -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,31 L42,29.3 L39,44.8 L31,46.5 Z" />
+    <path
+        android:fillColor="#55CDFC"
+        android:pathData="M52,27.3 L60,25.6 L57,41.1 L49,42.8 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M70,23.5 L78,21.8 L75,37.3 L67,39 Z" />
+    <!-- Play triangle shifted playfully slightly "out of shot" to the right -->
+    <path
+        android:fillColor="#55CDFC"
+        android:pathData="M50,53 L71,64 L50,75 Z" />
+    <!-- Camera corner bracket accent -->
+    <path
+        android:strokeColor="#F7A8B8"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M30,54 L30,49 L35,49 M30,72 L30,77 L35,77" />
+</vector>

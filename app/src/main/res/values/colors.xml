@@ -1,0 +1,9 @@
+<resources>
+    <color name="trans_blue">#55CDFC</color>
+    <color name="trans_pink">#F7A8B8</color>
+    <color name="warm_dark">#1F1B2E</color>
+    <color name="warm_dark_elevated">#2A243D</color>
+    <color name="soft_lavender">#F2EEFF</color>
+    <color name="text_dark">#2D2B35</color>
+    <color name="pure_white">#FFFFFF</color>
+</resources>
