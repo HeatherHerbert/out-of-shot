@@ -1,7 +1,9 @@
 package uk.heatherherbert.outofshot.ui.editor
 
 import android.os.Build
+import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -217,8 +219,13 @@ fun PreviewCanvas(
                 } else if (activeClip.kind == MediaKind.VIDEO && !activeClip.isMissing) {
                     AndroidView(
                         factory = { ctx ->
-                            PlayerView(ctx).apply {
-                                useController = false
+                            (
+                                LayoutInflater.from(ctx).inflate(
+                                    R.layout.view_texture_player,
+                                    FrameLayout(ctx),
+                                    false,
+                                ) as PlayerView
+                                ).apply {
                                 layoutParams = ViewGroup.LayoutParams(
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -341,7 +348,7 @@ fun PreviewCanvas(
     }
 }
 
-private data class LiveEffectTransform(
+internal data class LiveEffectTransform(
     val scale: Float = 1f,
     val translateX: Float = 0f,
     val translateY: Float = 0f,
@@ -349,7 +356,7 @@ private data class LiveEffectTransform(
     val blurRadiusDp: Float = 0f,
 )
 
-private fun computeLiveEffectTransform(
+internal fun computeLiveEffectTransform(
     effects: List<EffectRange>,
     playheadMs: Long,
 ): LiveEffectTransform {
@@ -364,25 +371,36 @@ private fun computeLiveEffectTransform(
             (playheadMs - range.startMs).toFloat() /
                 range.durationMs.coerceAtLeast(1L).toFloat()
             ).coerceIn(0f, 1f)
-        val strength = range.intensity.coerceIn(0.1f, 1f)
+        val strength = range.intensity.coerceIn(0.2f, 1f)
         when (range.effect) {
-            VideoEffectType.ZOOM_IN -> scale *= (1f + 0.35f * strength * progress)
+            VideoEffectType.ZOOM_IN -> scale *= (1f + 0.45f * strength * progress)
 
-            VideoEffectType.ZOOM_OUT -> scale *= (1f + 0.35f * strength * (1f - progress))
+            VideoEffectType.ZOOM_OUT -> scale *= (1f + 0.45f * strength * (1f - progress))
 
             VideoEffectType.TREMBLE -> {
-                val phase = (playheadMs % 160L) / 160f * 2f * PI.toFloat()
-                tx += sin(phase) * 14f * strength
-                ty += sin(phase * 1.7f) * 10f * strength
-                rot += sin(phase * 1.3f) * 2.5f * strength
+                val phase = (playheadMs % 140L) / 140f * 2f * PI.toFloat()
+                tx += sin(phase) * 24f * strength
+                ty += sin(phase * 1.7f) * 18f * strength
+                rot += sin(phase * 1.3f) * 4.0f * strength
+            }
+
+            VideoEffectType.VHS -> {
+                val jitter = sin((playheadMs % 120L) / 120f * 2f * PI.toFloat())
+                tx += jitter * 8f * strength
+            }
+
+            VideoEffectType.RGB_SPLIT -> {
+                val glitch = sin((playheadMs % 90L) / 90f * 2f * PI.toFloat())
+                tx += glitch * 12f * strength
+                scale *= (1f + 0.04f * strength)
             }
 
             VideoEffectType.PULSE -> {
-                val beat = sin((playheadMs % 500L) / 500f * PI.toFloat())
-                scale *= (1f + 0.16f * strength * beat)
+                val beat = sin((playheadMs % 450L) / 450f * PI.toFloat())
+                scale *= (1f + 0.22f * strength * beat)
             }
 
-            VideoEffectType.SOFT_BLUR -> blur = maxOf(blur, 10f * strength)
+            VideoEffectType.SOFT_BLUR -> blur = maxOf(blur, 14f * strength)
 
             else -> Unit
         }
@@ -482,48 +500,84 @@ private fun LiveVisualEffectsOverlay(
             VideoEffectType.RGB_SPLIT -> {
                 val shift = ((playheadMs / 70L) % 2L == 0L)
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val bandH = size.height / 8f
+                    val bandH = size.height / 6f
                     drawRect(
-                        color = PolyculeColors.TransBlue.copy(alpha = 0.25f * strength),
-                        topLeft = Offset(if (shift) 8f else -8f, bandH * 2f),
+                        color = PolyculeColors.TransBlue.copy(alpha = 0.42f * strength),
+                        topLeft = Offset(if (shift) 14f else -14f, bandH * 1.5f),
                         size = size.copy(height = bandH),
                     )
                     drawRect(
-                        color = PolyculeColors.TransPink.copy(alpha = 0.25f * strength),
-                        topLeft = Offset(if (shift) -8f else 8f, bandH * 5f),
+                        color = PolyculeColors.TransPink.copy(alpha = 0.42f * strength),
+                        topLeft = Offset(if (shift) -14f else 14f, bandH * 3.8f),
                         size = size.copy(height = bandH),
+                    )
+                    drawRect(
+                        color = Color(0xFF00E5FF).copy(alpha = 0.18f * strength),
+                        topLeft = Offset(0f, 0f),
+                        size = size.copy(width = 12f),
+                    )
+                    drawRect(
+                        color = Color(0xFFFF4081).copy(alpha = 0.18f * strength),
+                        topLeft = Offset(size.width - 12f, 0f),
+                        size = size.copy(width = 12f),
                     )
                 }
             }
 
             VideoEffectType.VHS -> {
+                val trackingRatio = ((playheadMs % 1_800L) / 1_800f)
                 Canvas(modifier = Modifier.fillMaxSize()) {
+                    // Retro purple/cyan VHS colour cast.
+                    drawRect(
+                        color = Color(0xFF311B92).copy(alpha = 0.22f * strength),
+                    )
+                    // Bold CRT scanlines.
                     var y = 0f
                     while (y < size.height) {
                         drawLine(
-                            color = Color.Black.copy(alpha = 0.22f * strength),
+                            color = Color.Black.copy(alpha = 0.48f * strength),
                             start = Offset(0f, y),
                             end = Offset(size.width, y),
-                            strokeWidth = 2f,
+                            strokeWidth = 3f,
                         )
-                        y += 8f
+                        y += 9f
                     }
+                    // Rolling VHS tracking distortion bar.
+                    val barY = trackingRatio * size.height
+                    drawRect(
+                        color = Color.White.copy(alpha = 0.34f * strength),
+                        topLeft = Offset(0f, barY),
+                        size = size.copy(height = 18f),
+                    )
+                    drawRect(
+                        color = PolyculeColors.TransBlue.copy(alpha = 0.32f * strength),
+                        topLeft = Offset(0f, (barY + 18f).coerceAtMost(size.height)),
+                        size = size.copy(height = 8f),
+                    )
                 }
             }
 
             VideoEffectType.WARM_GRAIN -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(0xFFFFB74D).copy(alpha = 0.18f * strength)),
-                )
+                val seed = (playheadMs / 60L).toInt()
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRect(color = Color(0xFFFFA726).copy(alpha = 0.28f * strength))
+                    for (i in 0 until 45) {
+                        val px = ((i * 73 + seed * 31) % 100) / 100f * size.width
+                        val py = ((i * 41 + seed * 19) % 100) / 100f * size.height
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.35f * strength),
+                            radius = 2.5f,
+                            center = Offset(px, py),
+                        )
+                    }
+                }
             }
 
             VideoEffectType.SEPIA_NOIR -> {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFF3E2723).copy(alpha = 0.35f * strength)),
+                        .background(Color(0xFF3E2723).copy(alpha = 0.52f * strength)),
                 )
             }
 

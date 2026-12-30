@@ -1,0 +1,10 @@
+appId: uk.heatherherbert.outofshot
+---
+- launchApp
+- tapOn: "New Project"
+- tapOn: "Blank"
+- tapOn: "Effect"
+- tapOn: "Glitch"
+- tapOn: "VHS"
+- back
+- assertVisible: "VHS"
