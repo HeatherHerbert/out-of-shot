@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +76,7 @@ import uk.heatherherbert.outofshot.util.TimecodeFormatter
 fun MediaPickerScreen(
     uiState: MediaPickerUiState,
     onFilterChange: (MediaPickerFilter) -> Unit,
+    onAlbumChange: (String) -> Unit,
     onToggleItem: (DeviceMediaItem) -> Unit,
     onConfirm: (List<DeviceMediaItem>) -> Unit,
     onPickBlank: () -> Unit,
@@ -221,7 +224,30 @@ fun MediaPickerScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                var albumMenuOpen by remember { mutableStateOf(false) }
+                Box {
+                    FilterTabChip(
+                        label = "${uiState.selectedAlbum} ▾",
+                        selected = uiState.selectedAlbum != "Recent",
+                        onClick = { albumMenuOpen = true },
+                    )
+                    DropdownMenu(
+                        expanded = albumMenuOpen,
+                        onDismissRequest = { albumMenuOpen = false },
+                    ) {
+                        uiState.albums.forEach { album ->
+                            DropdownMenuItem(
+                                text = { Text(album) },
+                                onClick = {
+                                    albumMenuOpen = false
+                                    onAlbumChange(album)
+                                },
+                            )
+                        }
+                    }
+                }
                 FilterTabChip(
                     label = stringResource(R.string.picker_tab_video),
                     selected = uiState.filter == MediaPickerFilter.VIDEO,

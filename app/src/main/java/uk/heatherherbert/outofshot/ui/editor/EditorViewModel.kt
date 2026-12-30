@@ -34,6 +34,8 @@ import uk.heatherherbert.outofshot.domain.model.MediaKind
 import uk.heatherherbert.outofshot.domain.model.OverlayAnimation
 import uk.heatherherbert.outofshot.domain.model.OverlayFont
 import uk.heatherherbert.outofshot.domain.model.OverlayItem
+import uk.heatherherbert.outofshot.domain.model.PipBlendMode
+import uk.heatherherbert.outofshot.domain.model.PipMaskShape
 import uk.heatherherbert.outofshot.domain.model.ProjectState
 import uk.heatherherbert.outofshot.domain.model.SpeedCurvePreset
 import uk.heatherherbert.outofshot.domain.model.TransitionType
@@ -41,7 +43,9 @@ import uk.heatherherbert.outofshot.domain.model.VideoClip
 import uk.heatherherbert.outofshot.domain.model.VideoEffectType
 import uk.heatherherbert.outofshot.media.AudioExtractor
 import uk.heatherherbert.outofshot.media.AutoCaptionResult
+import uk.heatherherbert.outofshot.media.BundledSfx
 import uk.heatherherbert.outofshot.media.ExportUiState
+import uk.heatherherbert.outofshot.media.OfflineSfxLibrary
 import uk.heatherherbert.outofshot.media.OnDeviceCaptionGenerator
 import uk.heatherherbert.outofshot.media.VideoExporter
 import uk.heatherherbert.outofshot.media.VoiceOverRecorder
@@ -103,8 +107,11 @@ class EditorViewModel @Inject constructor(
     private val audioExtractor: AudioExtractor,
     private val voiceOverRecorder: VoiceOverRecorder,
     private val captionGenerator: OnDeviceCaptionGenerator,
+    private val offlineSfxLibrary: OfflineSfxLibrary,
     private val videoExporter: VideoExporter,
 ) : ViewModel() {
+    /** Offline sound effect presets bundled in the app. */
+    val bundledSfxPresets: List<BundledSfx> = offlineSfxLibrary.presets
     private val initialProject = ProjectState(
         id = UUID.randomUUID().toString(),
         title = "Untitled Edit",
@@ -400,6 +407,101 @@ class EditorViewModel @Inject constructor(
         )
     }
 
+    /** Updates fade-in and fade-out durations on the selected video clip. */
+    fun updateSelectedClipFade(
+        fadeInMs: Long? = null,
+        fadeOutMs: Long? = null,
+    ) {
+        val clipId = _uiState.value.selectedClipId ?: return
+        commitEdit(
+            TimelineOperations.updateVideoClip(_uiState.value.project, clipId) { clip ->
+                clip.copy(
+                    fadeInMs = (fadeInMs ?: clip.fadeInMs).coerceIn(0L, 5_000L),
+                    fadeOutMs = (fadeOutMs ?: clip.fadeOutMs).coerceIn(0L, 5_000L),
+                )
+            },
+        )
+    }
+
+    /** Moves the selected video clip one slot earlier in the timeline. */
+    fun moveSelectedClipLeft() {
+        val clips = _uiState.value.project.videoClips
+        val idx = clips.indexOfFirst { it.id == _uiState.value.selectedClipId }
+        if (idx > 0) {
+            reorderClip(idx, idx - 1)
+        }
+    }
+
+    /** Moves the selected video clip one slot later in the timeline. */
+    fun moveSelectedClipRight() {
+        val clips = _uiState.value.project.videoClips
+        val idx = clips.indexOfFirst { it.id == _uiState.value.selectedClipId }
+        if (idx in 0 until clips.lastIndex) {
+            reorderClip(idx, idx + 1)
+        }
+    }
+
+    /** Replaces the selected (or first missing) clip's source media with [item]. */
+    fun replaceSelectedOrMissingClip(item: DeviceMediaItem) {
+        val clips = _uiState.value.project.videoClips
+        val targetId = _uiState.value.selectedClipId
+            ?: clips.firstOrNull { it.isMissing }?.id
+            ?: clips.firstOrNull()?.id
+            ?: return
+        commitEdit(
+            TimelineOperations.replaceVideoClipMedia(
+                state = _uiState.value.project,
+                clipId = targetId,
+                newUriString = item.uriString,
+                newDisplayName = item.displayName,
+                newKind = item.kind,
+                newDurationMs = item.durationMs,
+            ),
+        )
+    }
+
+    /** Removes all clips whose source media files are missing from the device. */
+    fun removeMissingClips() {
+        val cleaned = _uiState.value.project.videoClips.filterNot { it.isMissing }
+        commitEdit(_uiState.value.project.copy(videoClips = cleaned))
+    }
+
+    /** Synthesizes and adds a bundled offline sound effect at the current playhead. */
+    fun addBundledSfx(sfx: BundledSfx) {
+        viewModelScope.launch {
+            val uri = offlineSfxLibrary.ensureUri(sfx)
+            val clip = AudioClip(
+                id = UUID.randomUUID().toString(),
+                uriString = uri.toString(),
+                title = sfx.title,
+                sourceDurationMs = sfx.durationMs,
+                timelineStartMs = _uiState.value.playheadMs,
+            )
+            commitEdit(TimelineOperations.addAudioClip(_uiState.value.project, clip))
+            selectAudio(clip.id)
+        }
+    }
+
+    /** Updates mask shape and blend mode on the currently selected PIP layer. */
+    fun updateSelectedPipMaskAndBlend(
+        maskShape: PipMaskShape? = null,
+        blendMode: PipBlendMode? = null,
+    ) {
+        val overlayId = _uiState.value.selectedOverlayId ?: return
+        commitEdit(
+            TimelineOperations.updateOverlay(_uiState.value.project, overlayId) { item ->
+                if (item is OverlayItem.Pip) {
+                    item.copy(
+                        maskShape = maskShape ?: item.maskShape,
+                        blendMode = blendMode ?: item.blendMode,
+                    )
+                } else {
+                    item
+                }
+            },
+        )
+    }
+
     fun updateSelectedClipSpeed(speed: Float, curve: SpeedCurvePreset = SpeedCurvePreset.NONE) {
         val clipId = _uiState.value.selectedClipId ?: return
         commitEdit(
@@ -649,7 +751,10 @@ class EditorViewModel @Inject constructor(
     }
 
     /** Runs strictly on-device speech-to-text on the project's video sound and adds captions. */
-    fun generateAutoCaptions(template: CaptionTemplate) {
+    fun generateAutoCaptions(
+        template: CaptionTemplate,
+        languageTag: String? = null,
+    ) {
         if (_uiState.value.isGeneratingCaptions) {
             return
         }
@@ -658,7 +763,12 @@ class EditorViewModel @Inject constructor(
                 isGeneratingCaptions = true,
                 captionStatusMessage = "Listening to clip audio on-device…",
             )
-            when (val result = captionGenerator.generateForProject(_uiState.value.project)) {
+            when (
+                val result = captionGenerator.generateForProject(
+                    project = _uiState.value.project,
+                    languageTag = languageTag,
+                )
+            ) {
                 is AutoCaptionResult.Success -> {
                     val existingWithoutOldCaptions = _uiState.value.project.overlays
                         .filterNot { it is OverlayItem.Caption }

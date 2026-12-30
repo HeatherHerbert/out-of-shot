@@ -15,10 +15,20 @@ import uk.heatherherbert.outofshot.data.media.MediaPickerFilter
 /** UI state for the in-app Media Picker grid. */
 data class MediaPickerUiState(
     val filter: MediaPickerFilter = MediaPickerFilter.VIDEO,
-    val items: List<DeviceMediaItem> = emptyList(),
+    val selectedAlbum: String = "Recent",
+    val albums: List<String> = listOf("Recent"),
+    val allItems: List<DeviceMediaItem> = emptyList(),
     val selectedItems: List<DeviceMediaItem> = emptyList(),
     val isLoading: Boolean = false,
-)
+) {
+    /** Items filtered by [selectedAlbum]. */
+    val items: List<DeviceMediaItem>
+        get() = if (selectedAlbum == "Recent") {
+            allItems
+        } else {
+            allItems.filter { it.bucketName == selectedAlbum }
+        }
+}
 
 /** ViewModel backing the in-app Video/Photo/All Media Picker. */
 @HiltViewModel
@@ -34,8 +44,24 @@ class MediaPickerViewModel @Inject constructor(private val scanner: LocalMediaSc
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(filter = filter, isLoading = true)
             val items = scanner.loadVisualMedia(filter)
-            _uiState.value = _uiState.value.copy(items = items, isLoading = false)
+            val discoveredAlbums = listOf("Recent") +
+                items.map { it.bucketName }.filter { it.isNotBlank() }.distinct().sorted()
+            _uiState.value = _uiState.value.copy(
+                allItems = items,
+                albums = discoveredAlbums,
+                selectedAlbum = if (_uiState.value.selectedAlbum in discoveredAlbums) {
+                    _uiState.value.selectedAlbum
+                } else {
+                    "Recent"
+                },
+                isLoading = false,
+            )
         }
+    }
+
+    /** Filters the visible picker grid to [albumName] (or `"Recent"` for all). */
+    fun selectAlbum(albumName: String) {
+        _uiState.value = _uiState.value.copy(selectedAlbum = albumName)
     }
 
     /** Toggles selection membership for [item] while preserving selection order. */
