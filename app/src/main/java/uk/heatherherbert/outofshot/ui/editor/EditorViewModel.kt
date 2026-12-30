@@ -40,7 +40,9 @@ import uk.heatherherbert.outofshot.domain.model.TransitionType
 import uk.heatherherbert.outofshot.domain.model.VideoClip
 import uk.heatherherbert.outofshot.domain.model.VideoEffectType
 import uk.heatherherbert.outofshot.media.AudioExtractor
+import uk.heatherherbert.outofshot.media.AutoCaptionResult
 import uk.heatherherbert.outofshot.media.ExportUiState
+import uk.heatherherbert.outofshot.media.OnDeviceCaptionGenerator
 import uk.heatherherbert.outofshot.media.VideoExporter
 import uk.heatherherbert.outofshot.media.VoiceOverRecorder
 
@@ -61,6 +63,7 @@ enum class EditorToolSheet {
     TRANSITION,
     CAPTIONS,
     CHROMA_KEY,
+    PIP_TRANSFORM,
     ANIMATION,
     EXPORT,
 }
@@ -80,6 +83,8 @@ data class EditorUiState(
     val activeSheet: EditorToolSheet = EditorToolSheet.NONE,
     val deviceAudioItems: List<DeviceAudioItem> = emptyList(),
     val isRecordingVoiceOver: Boolean = false,
+    val isGeneratingCaptions: Boolean = false,
+    val captionStatusMessage: String? = null,
     val timelineZoom: Float = 1.0f,
 ) {
     /** Total timeline duration across clips and overlays. */
@@ -97,6 +102,7 @@ class EditorViewModel @Inject constructor(
     private val mediaScanner: LocalMediaScanner,
     private val audioExtractor: AudioExtractor,
     private val voiceOverRecorder: VoiceOverRecorder,
+    private val captionGenerator: OnDeviceCaptionGenerator,
     private val videoExporter: VideoExporter,
 ) : ViewModel() {
     private val initialProject = ProjectState(
@@ -611,6 +617,142 @@ class EditorViewModel @Inject constructor(
             TimelineOperations.updateOverlay(_uiState.value.project, overlayId) { item ->
                 if (item is OverlayItem.Pip) item.copy(chromaKey = config) else item
             },
+        )
+    }
+
+    /** Updates independent stretch (X/Y scale), skew (X/Y shear), rotation, and opacity on PIP. */
+    fun updateSelectedPipGeometry(
+        scaleX: Float? = null,
+        scaleY: Float? = null,
+        skewX: Float? = null,
+        skewY: Float? = null,
+        rotationDegrees: Float? = null,
+        opacity: Float? = null,
+    ) {
+        val overlayId = _uiState.value.selectedOverlayId ?: return
+        commitEdit(
+            TimelineOperations.updateOverlay(_uiState.value.project, overlayId) { item ->
+                if (item is OverlayItem.Pip) {
+                    item.copy(
+                        scaleX = (scaleX ?: item.scaleX).coerceIn(0.25f, 3.0f),
+                        scaleY = (scaleY ?: item.scaleY).coerceIn(0.25f, 3.0f),
+                        skewX = (skewX ?: item.skewX).coerceIn(-0.8f, 0.8f),
+                        skewY = (skewY ?: item.skewY).coerceIn(-0.8f, 0.8f),
+                        rotationDegrees = rotationDegrees ?: item.rotationDegrees,
+                        opacity = (opacity ?: item.opacity).coerceIn(0.1f, 1.0f),
+                    )
+                } else {
+                    item
+                }
+            },
+        )
+    }
+
+    /** Runs strictly on-device speech-to-text on the project's video sound and adds captions. */
+    fun generateAutoCaptions(template: CaptionTemplate) {
+        if (_uiState.value.isGeneratingCaptions) {
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isGeneratingCaptions = true,
+                captionStatusMessage = "Listening to clip audio on-device…",
+            )
+            when (val result = captionGenerator.generateForProject(_uiState.value.project)) {
+                is AutoCaptionResult.Success -> {
+                    val existingWithoutOldCaptions = _uiState.value.project.overlays
+                        .filterNot { it is OverlayItem.Caption }
+                    val generated = result.segments.map { seg ->
+                        OverlayItem.Caption(
+                            id = UUID.randomUUID().toString(),
+                            text = seg.text,
+                            template = template,
+                            startMs = seg.startMs,
+                            durationMs = seg.durationMs,
+                        )
+                    }
+                    commitEdit(
+                        _uiState.value.project.copy(
+                            overlays = existingWithoutOldCaptions + generated,
+                        ),
+                    )
+                    _uiState.value = _uiState.value.copy(
+                        isGeneratingCaptions = false,
+                        captionStatusMessage = "Added ${generated.size} on-device captions.",
+                    )
+                }
+
+                is AutoCaptionResult.Unavailable -> {
+                    _uiState.value = _uiState.value.copy(
+                        isGeneratingCaptions = false,
+                        captionStatusMessage = result.reason,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Moves an overlay along the timeline by [deltaMs]. */
+    fun moveOverlay(overlayId: String, deltaMs: Long) {
+        commitEdit(TimelineOperations.moveOverlay(_uiState.value.project, overlayId, deltaMs))
+    }
+
+    /** Shortens or lengthens an overlay from its start or end edge. */
+    fun resizeOverlay(overlayId: String, deltaStartMs: Long, deltaEndMs: Long) {
+        commitEdit(
+            TimelineOperations.resizeOverlay(
+                _uiState.value.project,
+                overlayId,
+                deltaStartMs,
+                deltaEndMs,
+            ),
+        )
+    }
+
+    /** Moves an audio clip along the timeline by [deltaMs]. */
+    fun moveAudio(audioId: String, deltaMs: Long) {
+        commitEdit(TimelineOperations.moveAudioClip(_uiState.value.project, audioId, deltaMs))
+    }
+
+    /** Shortens or lengthens an audio clip from its start or end edge. */
+    fun resizeAudio(audioId: String, deltaStartMs: Long, deltaEndMs: Long) {
+        commitEdit(
+            TimelineOperations.resizeAudioClip(
+                _uiState.value.project,
+                audioId,
+                deltaStartMs,
+                deltaEndMs,
+            ),
+        )
+    }
+
+    /** Moves a timed video effect range along the timeline by [deltaMs]. */
+    fun moveEffect(effectId: String, deltaMs: Long) {
+        commitEdit(TimelineOperations.moveEffectRange(_uiState.value.project, effectId, deltaMs))
+    }
+
+    /** Shortens or lengthens a timed video effect range from its start or end edge. */
+    fun resizeEffect(effectId: String, deltaStartMs: Long, deltaEndMs: Long) {
+        commitEdit(
+            TimelineOperations.resizeEffectRange(
+                _uiState.value.project,
+                effectId,
+                deltaStartMs,
+                deltaEndMs,
+            ),
+        )
+    }
+
+    /** Shortens or lengthens a main video clip by dragging its left or right trim handle. */
+    fun trimVideoClipByDelta(clipId: String, deltaStartMs: Long, deltaEndMs: Long) {
+        val clip = _uiState.value.project.videoClips.firstOrNull { it.id == clipId } ?: return
+        commitEdit(
+            TimelineOperations.trimVideoClip(
+                state = _uiState.value.project,
+                clipId = clipId,
+                newTrimStartMs = clip.trimStartMs + deltaStartMs,
+                newTrimEndMs = clip.trimEndMs + deltaEndMs,
+            ),
         )
     }
 

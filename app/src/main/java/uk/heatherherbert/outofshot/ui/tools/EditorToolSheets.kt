@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -90,6 +92,7 @@ import uk.heatherherbert.outofshot.media.ExportUiState
 import uk.heatherherbert.outofshot.ui.editor.EditorToolSheet
 import uk.heatherherbert.outofshot.ui.editor.EditorUiState
 import uk.heatherherbert.outofshot.ui.editor.EditorViewModel
+import uk.heatherherbert.outofshot.ui.icons.EditorIcons
 import uk.heatherherbert.outofshot.ui.theme.PolyculeColors
 import uk.heatherherbert.outofshot.util.StorageEstimator
 import uk.heatherherbert.outofshot.util.TimecodeFormatter
@@ -158,8 +161,9 @@ fun EditorToolSheetHost(
                 EditorToolSheet.VOLUME -> VolumeSheet(uiState, viewModel)
                 EditorToolSheet.CROP -> CropSheet(uiState, viewModel)
                 EditorToolSheet.TRANSITION -> TransitionSheet(uiState, viewModel)
-                EditorToolSheet.CAPTIONS -> CaptionsSheet(viewModel, onDismiss)
+                EditorToolSheet.CAPTIONS -> CaptionsSheet(uiState, viewModel, onDismiss)
                 EditorToolSheet.CHROMA_KEY -> ChromaKeySheet(uiState, viewModel)
+                EditorToolSheet.PIP_TRANSFORM -> PipTransformSheet(uiState, viewModel)
                 EditorToolSheet.ANIMATION -> AnimationSheet(viewModel)
                 EditorToolSheet.EXPORT -> ExportSheet(uiState, exportState, viewModel, onDismiss)
             }
@@ -177,16 +181,31 @@ private fun SheetTitle(text: String) {
 }
 
 @Composable
-private fun ToolChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
+private fun ToolChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+) {
+    Row(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
             .background(
                 if (selected) PolyculeColors.TransBlue else PolyculeColors.WarmDarkSurface,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) PolyculeColors.WarmDark else PolyculeColors.TransBlue,
+                modifier = Modifier.size(16.dp),
+            )
+        }
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
@@ -209,6 +228,7 @@ private fun CanvasSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
                 label = preset.label,
                 selected = uiState.project.canvas.aspectRatio == preset,
                 onClick = { viewModel.updateCanvas(aspectRatio = preset) },
+                icon = EditorIcons.Canvas,
             )
         }
     }
@@ -218,11 +238,13 @@ private fun CanvasSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
             label = "Fit",
             selected = uiState.project.canvas.fitMode == CanvasFitMode.FIT,
             onClick = { viewModel.updateCanvas(fitMode = CanvasFitMode.FIT) },
+            icon = EditorIcons.Crop,
         )
         ToolChip(
             label = "Fill",
             selected = uiState.project.canvas.fitMode == CanvasFitMode.FILL,
             onClick = { viewModel.updateCanvas(fitMode = CanvasFitMode.FILL) },
+            icon = EditorIcons.Fullscreen,
         )
     }
     Text(stringResource(R.string.canvas_background), color = PolyculeColors.MutedOnDark)
@@ -292,11 +314,13 @@ private fun AudioSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
             label = stringResource(R.string.audio_open_file),
             selected = false,
             onClick = { audioPicker.launch(arrayOf("audio/*")) },
+            icon = EditorIcons.Audio,
         )
         ToolChip(
             label = stringResource(R.string.tool_extract_audio),
             selected = false,
             onClick = { extractPicker.launch(arrayOf("video/*")) },
+            icon = EditorIcons.Split,
         )
         ToolChip(
             label = if (uiState.isRecordingVoiceOver) {
@@ -316,6 +340,7 @@ private fun AudioSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
                     micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 }
             },
+            icon = EditorIcons.Volume,
         )
     }
     if (uiState.deviceAudioItems.isEmpty()) {
@@ -554,6 +579,7 @@ private fun DoodleSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
                 label = option.label,
                 selected = brush == option,
                 onClick = { brush = option },
+                icon = EditorIcons.Doodle,
             )
         }
     }
@@ -614,6 +640,7 @@ private fun EffectSheet(viewModel: EditorViewModel) {
                 label = category.label,
                 selected = index == selectedCategory,
                 onClick = { selectedCategory = index },
+                icon = EditorIcons.Effect,
             )
         }
     }
@@ -626,6 +653,7 @@ private fun EffectSheet(viewModel: EditorViewModel) {
                 label = effect.label,
                 selected = false,
                 onClick = { viewModel.addEffect(effect) },
+                icon = EditorIcons.Sticker,
             )
         }
     }
@@ -645,6 +673,7 @@ private fun FilterSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
                 label = preset.label,
                 selected = active.preset == preset,
                 onClick = { viewModel.updateGlobalFilter(preset, active.intensity) },
+                icon = EditorIcons.Filter,
             )
         }
     }
@@ -718,6 +747,7 @@ private fun SpeedSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
                 label = preset.label,
                 selected = currentCurve == preset,
                 onClick = { viewModel.updateSelectedClipSpeed(currentSpeed, preset) },
+                icon = EditorIcons.Speed,
             )
         }
     }
@@ -757,6 +787,7 @@ private fun TransitionSheet(uiState: EditorUiState, viewModel: EditorViewModel) 
                 label = transition.label,
                 selected = clip?.transitionAfter == transition,
                 onClick = { viewModel.updateSelectedClipTransition(transition) },
+                icon = EditorIcons.Transition,
             )
         }
     }
@@ -764,7 +795,11 @@ private fun TransitionSheet(uiState: EditorUiState, viewModel: EditorViewModel) 
 
 @UnstableApi
 @Composable
-private fun CaptionsSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
+private fun CaptionsSheet(
+    uiState: EditorUiState,
+    viewModel: EditorViewModel,
+    onDismiss: () -> Unit,
+) {
     var captionText by remember { mutableStateOf("") }
     var template by remember { mutableStateOf(CaptionTemplate.TRANS_BLUE_PILL) }
 
@@ -773,12 +808,6 @@ private fun CaptionsSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
         text = stringResource(R.string.captions_notice),
         style = MaterialTheme.typography.bodyMedium,
         color = PolyculeColors.TransPink,
-    )
-    OutlinedTextField(
-        value = captionText,
-        onValueChange = { captionText = it },
-        label = { Text(stringResource(R.string.captions_placeholder)) },
-        modifier = Modifier.fillMaxWidth(),
     )
     Text(stringResource(R.string.captions_style), color = PolyculeColors.MutedOnDark)
     Row(
@@ -790,9 +819,47 @@ private fun CaptionsSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
                 label = option.label,
                 selected = template == option,
                 onClick = { template = option },
+                icon = EditorIcons.Captions,
             )
         }
     }
+    Button(
+        onClick = { viewModel.generateAutoCaptions(template) },
+        enabled = !uiState.isGeneratingCaptions,
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = PolyculeColors.TransPink,
+            contentColor = PolyculeColors.WarmDark,
+        ),
+    ) {
+        Icon(
+            imageVector = EditorIcons.Captions,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(stringResource(R.string.captions_generate))
+    }
+    if (uiState.isGeneratingCaptions) {
+        LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth(),
+            color = PolyculeColors.TransBlue,
+            trackColor = PolyculeColors.WarmDarkSurface,
+        )
+    }
+    uiState.captionStatusMessage?.let { status ->
+        Text(
+            text = status,
+            style = MaterialTheme.typography.bodyMedium,
+            color = PolyculeColors.TransBlue,
+        )
+    }
+    OutlinedTextField(
+        value = captionText,
+        onValueChange = { captionText = it },
+        label = { Text(stringResource(R.string.captions_placeholder)) },
+        modifier = Modifier.fillMaxWidth(),
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(
             onClick = { viewModel.removeAllCaptions() },
@@ -814,6 +881,55 @@ private fun CaptionsSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
         ) {
             Text(stringResource(R.string.captions_add_manual))
         }
+    }
+}
+
+@UnstableApi
+@Composable
+private fun PipTransformSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
+    val pip = uiState.project.overlays
+        .firstOrNull { it.id == uiState.selectedOverlayId } as? OverlayItem.Pip
+    SheetTitle(stringResource(R.string.pip_transform_title))
+    if (pip == null) {
+        Text(
+            text = stringResource(R.string.pip_select_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = PolyculeColors.MutedOnDark,
+        )
+        return
+    }
+    SliderRow(stringResource(R.string.pip_stretch_x), pip.scaleX, 0.3f..2.5f) {
+        viewModel.updateSelectedPipGeometry(scaleX = it)
+    }
+    SliderRow(stringResource(R.string.pip_stretch_y), pip.scaleY, 0.3f..2.5f) {
+        viewModel.updateSelectedPipGeometry(scaleY = it)
+    }
+    SliderRow(stringResource(R.string.pip_skew_x), pip.skewX, -0.7f..0.7f) {
+        viewModel.updateSelectedPipGeometry(skewX = it)
+    }
+    SliderRow(stringResource(R.string.pip_skew_y), pip.skewY, -0.7f..0.7f) {
+        viewModel.updateSelectedPipGeometry(skewY = it)
+    }
+    SliderRow(stringResource(R.string.pip_rotation), pip.rotationDegrees, -180f..180f) {
+        viewModel.updateSelectedPipGeometry(rotationDegrees = it)
+    }
+    SliderRow(stringResource(R.string.text_opacity), pip.opacity, 0.1f..1.0f) {
+        viewModel.updateSelectedPipGeometry(opacity = it)
+    }
+    OutlinedButton(
+        onClick = {
+            viewModel.updateSelectedPipGeometry(
+                scaleX = 1f,
+                scaleY = 1f,
+                skewX = 0f,
+                skewY = 0f,
+                rotationDegrees = 0f,
+                opacity = 1f,
+            )
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.tool_reset), color = PolyculeColors.TransPink)
     }
 }
 
@@ -858,6 +974,7 @@ private fun AnimationSheet(viewModel: EditorViewModel) {
                 label = anim.label,
                 selected = false,
                 onClick = { viewModel.updateSelectedOverlayAnimation(anim) },
+                icon = EditorIcons.Animation,
             )
         }
     }

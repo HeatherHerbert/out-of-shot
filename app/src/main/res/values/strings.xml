@@ -72,6 +72,7 @@
     <string name="tool_extract_audio">Extract</string>
     <string name="tool_transition">Transition</string>
     <string name="tool_chroma_key">Chroma Key</string>
+    <string name="tool_pip_transform">Stretch/Skew</string>
     <string name="tool_layer_front">Front</string>
     <string name="tool_layer_back">Back</string>
     <string name="tool_fade_in">Fade in</string>
@@ -140,6 +141,14 @@
     <string name="chroma_enable">Enable Chroma Key</string>
     <string name="chroma_similarity">Similarity</string>
     <string name="chroma_smoothness">Smoothness</string>
+
+    <string name="pip_transform_title">Stretch &amp; Skew PIP</string>
+    <string name="pip_stretch_x">Width (Stretch X)</string>
+    <string name="pip_stretch_y">Height (Stretch Y)</string>
+    <string name="pip_skew_x">Skew Horizontal</string>
+    <string name="pip_skew_y">Skew Vertical</string>
+    <string name="pip_rotation">Rotation</string>
+    <string name="pip_select_hint">Select a PIP image on the preview or timeline first.</string>
 
     <string name="export_title">Export Video</string>
     <string name="export_resolution">Resolution</string>

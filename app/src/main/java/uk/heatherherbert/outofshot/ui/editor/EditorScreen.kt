@@ -1,5 +1,6 @@
 package uk.heatherherbert.outofshot.ui.editor
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
@@ -66,16 +68,25 @@ fun EditorScreen(
     onAddClipPicker: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val pipPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            val mime = context.contentResolver.getType(uri).orEmpty()
+            val kind = if (mime.startsWith("image/")) MediaKind.IMAGE else MediaKind.VIDEO
             viewModel.addPipOverlay(
                 DeviceMediaItem(
                     id = System.currentTimeMillis(),
                     uriString = uri.toString(),
                     displayName = uri.lastPathSegment ?: "PIP",
-                    kind = MediaKind.VIDEO,
+                    kind = kind,
                     durationMs = DEFAULT_STILL_DURATION_MS,
                     bucketName = "PIP",
                     dateModifiedSeconds = System.currentTimeMillis() / 1_000L,
@@ -299,7 +310,13 @@ fun EditorScreen(
                         viewModel.openSheet(EditorToolSheet.ADJUST)
                     }
                     ToolbarButton(EditorIcons.Pip, stringResource(R.string.tool_pip)) {
-                        pipPicker.launch(arrayOf("video/*", "image/*"))
+                        pipPicker.launch(arrayOf("image/*", "video/*"))
+                    }
+                    ToolbarButton(
+                        EditorIcons.Crop,
+                        stringResource(R.string.tool_pip_transform),
+                    ) {
+                        viewModel.openSheet(EditorToolSheet.PIP_TRANSFORM)
                     }
                     ToolbarButton(EditorIcons.Split, stringResource(R.string.tool_split)) {
                         viewModel.splitAtPlayhead()
@@ -380,6 +397,13 @@ fun EditorScreen(
                     onSelectOverlay = viewModel::selectOverlay,
                     onSelectAudio = viewModel::selectAudio,
                     onSelectEffect = viewModel::selectEffect,
+                    onTrimClip = viewModel::trimVideoClipByDelta,
+                    onMoveOverlay = viewModel::moveOverlay,
+                    onResizeOverlay = viewModel::resizeOverlay,
+                    onMoveAudio = viewModel::moveAudio,
+                    onResizeAudio = viewModel::resizeAudio,
+                    onMoveEffect = viewModel::moveEffect,
+                    onResizeEffect = viewModel::resizeEffect,
                 )
             }
         }

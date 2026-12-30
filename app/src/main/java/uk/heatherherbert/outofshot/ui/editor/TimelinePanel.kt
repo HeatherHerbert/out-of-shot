@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -51,9 +53,8 @@ import uk.heatherherbert.outofshot.util.TimecodeFormatter
 private const val BASE_DP_PER_SECOND = 48f
 
 /**
- * Multi-track timeline mirroring InShot's bottom strip: fixed `+` and Mute controls on the left,
- * timecode ruler, stacked overlay/effect/audio bars, main video track with thumbnails, and a
- * synced playhead indicator that scrolls smoothly during playback and scrubs when dragged.
+ * Multi-track timeline supporting direct drag-to-move and edge-handle drag-to-trim/resize
+ * on overlays, audio clips, video effects, and main video clips.
  */
 @Composable
 fun TimelinePanel(
@@ -72,6 +73,13 @@ fun TimelinePanel(
     onSelectOverlay: (String) -> Unit,
     onSelectAudio: (String) -> Unit,
     onSelectEffect: (String) -> Unit,
+    onTrimClip: (String, Long, Long) -> Unit,
+    onMoveOverlay: (String, Long) -> Unit,
+    onResizeOverlay: (String, Long, Long) -> Unit,
+    onMoveAudio: (String, Long) -> Unit,
+    onResizeAudio: (String, Long, Long) -> Unit,
+    onMoveEffect: (String, Long) -> Unit,
+    onResizeEffect: (String, Long, Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val totalMs = TimelineOperations.totalDurationMs(project).coerceAtLeast(1_000L)
@@ -79,6 +87,9 @@ fun TimelinePanel(
     val totalWidthDp = ((totalMs / 1_000f) * dpPerSecond).coerceAtLeast(180f).dp
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
+    val pxPerSecond = with(density) { dpPerSecond.dp.toPx() }.coerceAtLeast(1f)
+
+    fun dragPxToMs(dragPx: Float): Long = ((dragPx / pxPerSecond) * 1_000f).toLong()
 
     // Keep timeline scrolled under the playhead while playing.
     LaunchedEffect(playheadMs, isPlaying, dpPerSecond) {
@@ -109,7 +120,7 @@ fun TimelinePanel(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(182.dp)
+            .height(190.dp)
             .background(PolyculeColors.WarmDarkElevated)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -183,26 +194,34 @@ fun TimelinePanel(
                     }
                 }
 
-                // Effect lane.
+                // Effect lane (draggable to move, handles to shorten/lengthen).
                 if (project.effectRanges.isNotEmpty()) {
                     Box(
                         modifier = Modifier
                             .width(totalWidthDp)
-                            .height(24.dp),
+                            .height(26.dp),
                     ) {
                         project.effectRanges.forEach { effect ->
                             val xDp = ((effect.startMs / 1_000f) * dpPerSecond).dp
                             val wDp = ((effect.durationMs / 1_000f) * dpPerSecond)
-                                .coerceAtLeast(36f).dp
-                            TimelinePill(
+                                .coerceAtLeast(48f).dp
+                            DraggableTimelinePill(
+                                id = effect.id,
                                 label = effect.effect.label,
                                 color = PolyculeColors.TrackEffect,
                                 isSelected = effect.id == selectedEffectId,
                                 onClick = { onSelectEffect(effect.id) },
+                                onMove = { dx -> onMoveEffect(effect.id, dragPxToMs(dx)) },
+                                onResizeStart = { dx ->
+                                    onResizeEffect(effect.id, dragPxToMs(dx), 0L)
+                                },
+                                onResizeEnd = { dx ->
+                                    onResizeEffect(effect.id, 0L, dragPxToMs(dx))
+                                },
                                 modifier = Modifier
                                     .offset(x = xDp)
                                     .width(wDp)
-                                    .height(20.dp),
+                                    .height(24.dp),
                             )
                         }
                     }
@@ -213,12 +232,12 @@ fun TimelinePanel(
                     Box(
                         modifier = Modifier
                             .width(totalWidthDp)
-                            .height(26.dp),
+                            .height(28.dp),
                     ) {
                         project.overlays.forEach { overlay ->
                             val xDp = ((overlay.startMs / 1_000f) * dpPerSecond).dp
                             val wDp = ((overlay.durationMs / 1_000f) * dpPerSecond)
-                                .coerceAtLeast(36f).dp
+                                .coerceAtLeast(48f).dp
                             val pillColor = when (overlay) {
                                 is OverlayItem.Caption -> PolyculeColors.TrackCaption
                                 else -> PolyculeColors.TrackOverlay
@@ -230,15 +249,23 @@ fun TimelinePanel(
                                 is OverlayItem.Pip -> "PIP"
                                 is OverlayItem.Caption -> overlay.text
                             }
-                            TimelinePill(
+                            DraggableTimelinePill(
+                                id = overlay.id,
                                 label = label,
                                 color = pillColor,
                                 isSelected = overlay.id == selectedOverlayId,
                                 onClick = { onSelectOverlay(overlay.id) },
+                                onMove = { dx -> onMoveOverlay(overlay.id, dragPxToMs(dx)) },
+                                onResizeStart = { dx ->
+                                    onResizeOverlay(overlay.id, dragPxToMs(dx), 0L)
+                                },
+                                onResizeEnd = { dx ->
+                                    onResizeOverlay(overlay.id, 0L, dragPxToMs(dx))
+                                },
                                 modifier = Modifier
                                     .offset(x = xDp)
                                     .width(wDp)
-                                    .height(22.dp),
+                                    .height(26.dp),
                             )
                         }
                     }
@@ -249,21 +276,29 @@ fun TimelinePanel(
                     Box(
                         modifier = Modifier
                             .width(totalWidthDp)
-                            .height(26.dp),
+                            .height(28.dp),
                     ) {
                         project.audioClips.forEach { audio ->
                             val xDp = ((audio.timelineStartMs / 1_000f) * dpPerSecond).dp
                             val wDp = ((audio.effectiveDurationMs / 1_000f) * dpPerSecond)
-                                .coerceAtLeast(42f).dp
-                            TimelinePill(
+                                .coerceAtLeast(52f).dp
+                            DraggableTimelinePill(
+                                id = audio.id,
                                 label = audio.title,
                                 color = PolyculeColors.TrackAudio,
                                 isSelected = audio.id == selectedAudioId,
                                 onClick = { onSelectAudio(audio.id) },
+                                onMove = { dx -> onMoveAudio(audio.id, dragPxToMs(dx)) },
+                                onResizeStart = { dx ->
+                                    onResizeAudio(audio.id, dragPxToMs(dx), 0L)
+                                },
+                                onResizeEnd = { dx ->
+                                    onResizeAudio(audio.id, 0L, dragPxToMs(dx))
+                                },
                                 modifier = Modifier
                                     .offset(x = xDp)
                                     .width(wDp)
-                                    .height(22.dp),
+                                    .height(26.dp),
                             )
                         }
                     }
@@ -271,22 +306,24 @@ fun TimelinePanel(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Main video track with thumbnails.
+                // Main video track with thumbnails & left/right trim handles.
                 Row(
-                    modifier = Modifier.height(52.dp),
+                    modifier = Modifier.height(54.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     project.videoClips.forEach { clip ->
                         val widthDp = ((clip.effectiveDurationMs / 1_000f) * dpPerSecond)
-                            .coerceAtLeast(56f).dp
+                            .coerceAtLeast(64f).dp
                         VideoClipBlock(
                             clip = clip,
                             isSelected = clip.id == selectedClipId,
                             onClick = { onSelectClip(clip.id) },
+                            onTrimStart = { dx -> onTrimClip(clip.id, dragPxToMs(dx), 0L) },
+                            onTrimEnd = { dx -> onTrimClip(clip.id, 0L, dragPxToMs(dx)) },
                             modifier = Modifier
                                 .width(widthDp)
-                                .height(50.dp),
+                                .height(52.dp),
                         )
                     }
                 }
@@ -327,6 +364,8 @@ private fun VideoClipBlock(
     clip: VideoClip,
     isSelected: Boolean,
     onClick: () -> Unit,
+    onTrimStart: (Float) -> Unit,
+    onTrimEnd: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val thumb = rememberMediaThumbnail(uriString = clip.uriString, kind = clip.kind)
@@ -365,7 +404,7 @@ private fun VideoClipBlock(
                     .background(PolyculeColors.WarmDark.copy(alpha = 0.42f)),
             )
         }
-        Column(modifier = Modifier.padding(horizontal = 8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp)) {
             Text(
                 text = clip.displayName,
                 style = MaterialTheme.typography.labelSmall,
@@ -379,15 +418,31 @@ private fun VideoClipBlock(
                 color = PolyculeColors.TransBlue,
             )
         }
+        if (isSelected) {
+            TrimHandle(
+                key = "${clip.id}_start",
+                onDrag = onTrimStart,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+            TrimHandle(
+                key = "${clip.id}_end",
+                onDrag = onTrimEnd,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
     }
 }
 
 @Composable
-private fun TimelinePill(
+private fun DraggableTimelinePill(
+    id: String,
     label: String,
     color: Color,
     isSelected: Boolean,
     onClick: () -> Unit,
+    onMove: (Float) -> Unit,
+    onResizeStart: (Float) -> Unit,
+    onResizeEnd: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -400,7 +455,12 @@ private fun TimelinePill(
                 shape = RoundedCornerShape(8.dp),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp),
+            .pointerInput(id) {
+                detectHorizontalDragGestures { change, dragAmount ->
+                    change.consume()
+                    onMove(dragAmount)
+                }
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
@@ -409,6 +469,44 @@ private fun TimelinePill(
             color = PolyculeColors.WarmDark,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 14.dp),
+        )
+        if (isSelected) {
+            TrimHandle(
+                key = "${id}_left",
+                onDrag = onResizeStart,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+            TrimHandle(
+                key = "${id}_right",
+                onDrag = onResizeEnd,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrimHandle(key: String, onDrag: (Float) -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .width(12.dp)
+            .fillMaxHeight()
+            .background(PolyculeColors.TransBlue)
+            .pointerInput(key) {
+                detectHorizontalDragGestures { change, dragAmount ->
+                    change.consume()
+                    onDrag(dragAmount)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(2.dp)
+                .height(14.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(PolyculeColors.WarmDark),
         )
     }
 }

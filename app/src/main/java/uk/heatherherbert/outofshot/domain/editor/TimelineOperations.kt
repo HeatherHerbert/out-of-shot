@@ -278,6 +278,101 @@ object TimelineOperations {
     fun deleteEffectRange(state: ProjectState, effectId: String): ProjectState =
         state.copy(effectRanges = state.effectRanges.filterNot { it.id == effectId })
 
+    /** Moves an overlay horizontally along the timeline by [deltaMs], clamped at `0L`. */
+    fun moveOverlay(state: ProjectState, overlayId: String, deltaMs: Long): ProjectState =
+        updateOverlay(state, overlayId) { item ->
+            val nextStart = (item.startMs + deltaMs).coerceAtLeast(0L)
+            copyOverlayTiming(item, startMs = nextStart, durationMs = item.durationMs)
+        }
+
+    /** Shortens or lengthens an overlay from its start and/or end edge. */
+    fun resizeOverlay(
+        state: ProjectState,
+        overlayId: String,
+        deltaStartMs: Long,
+        deltaEndMs: Long,
+    ): ProjectState = updateOverlay(state, overlayId) { item ->
+        val rawStart = (item.startMs + deltaStartMs).coerceAtLeast(0L)
+        val rawEnd = (item.endMs + deltaEndMs).coerceAtLeast(rawStart + MIN_CLIP_DURATION_MS)
+        val clampedStart = rawStart.coerceAtMost(rawEnd - MIN_CLIP_DURATION_MS)
+        val nextDuration = (rawEnd - clampedStart).coerceAtLeast(MIN_CLIP_DURATION_MS)
+        copyOverlayTiming(item, startMs = clampedStart, durationMs = nextDuration)
+    }
+
+    /** Moves an audio clip along the timeline by [deltaMs], clamped at `0L`. */
+    fun moveAudioClip(state: ProjectState, audioId: String, deltaMs: Long): ProjectState =
+        updateAudioClip(state, audioId) { clip ->
+            clip.copy(timelineStartMs = (clip.timelineStartMs + deltaMs).coerceAtLeast(0L))
+        }
+
+    /** Shortens or lengthens an audio clip from its left or right edge within source bounds. */
+    fun resizeAudioClip(
+        state: ProjectState,
+        audioId: String,
+        deltaStartMs: Long,
+        deltaEndMs: Long,
+    ): ProjectState = updateAudioClip(state, audioId) { clip ->
+        val nextTrimStart = (clip.trimStartMs + deltaStartMs)
+            .coerceIn(0L, (clip.trimEndMs - MIN_CLIP_DURATION_MS).coerceAtLeast(0L))
+        val appliedStartDelta = nextTrimStart - clip.trimStartMs
+        val nextTimelineStart = (clip.timelineStartMs + appliedStartDelta).coerceAtLeast(0L)
+        val nextTrimEnd = (clip.trimEndMs + deltaEndMs)
+            .coerceIn(
+                (nextTrimStart + MIN_CLIP_DURATION_MS).coerceAtMost(clip.sourceDurationMs),
+                clip.sourceDurationMs.coerceAtLeast(MIN_CLIP_DURATION_MS),
+            )
+        clip.copy(
+            timelineStartMs = nextTimelineStart,
+            trimStartMs = nextTrimStart,
+            trimEndMs = nextTrimEnd,
+        )
+    }
+
+    /** Moves a timed effect range along the timeline by [deltaMs], clamped at `0L`. */
+    fun moveEffectRange(state: ProjectState, effectId: String, deltaMs: Long): ProjectState =
+        state.copy(
+            effectRanges = state.effectRanges.map { range ->
+                if (range.id == effectId) {
+                    range.copy(startMs = (range.startMs + deltaMs).coerceAtLeast(0L))
+                } else {
+                    range
+                }
+            },
+        )
+
+    /** Shortens or lengthens a timed effect range from its start or end edge. */
+    fun resizeEffectRange(
+        state: ProjectState,
+        effectId: String,
+        deltaStartMs: Long,
+        deltaEndMs: Long,
+    ): ProjectState = state.copy(
+        effectRanges = state.effectRanges.map { range ->
+            if (range.id != effectId) {
+                range
+            } else {
+                val rawStart = (range.startMs + deltaStartMs).coerceAtLeast(0L)
+                val rawEnd = (range.endMs + deltaEndMs)
+                    .coerceAtLeast(rawStart + MIN_CLIP_DURATION_MS)
+                val clampedStart = rawStart.coerceAtMost(rawEnd - MIN_CLIP_DURATION_MS)
+                val nextDuration = (rawEnd - clampedStart).coerceAtLeast(MIN_CLIP_DURATION_MS)
+                range.copy(startMs = clampedStart, durationMs = nextDuration)
+            }
+        },
+    )
+
+    private fun copyOverlayTiming(
+        item: OverlayItem,
+        startMs: Long,
+        durationMs: Long,
+    ): OverlayItem = when (item) {
+        is OverlayItem.Text -> item.copy(startMs = startMs, durationMs = durationMs)
+        is OverlayItem.Sticker -> item.copy(startMs = startMs, durationMs = durationMs)
+        is OverlayItem.Doodle -> item.copy(startMs = startMs, durationMs = durationMs)
+        is OverlayItem.Pip -> item.copy(startMs = startMs, durationMs = durationMs)
+        is OverlayItem.Caption -> item.copy(startMs = startMs, durationMs = durationMs)
+    }
+
     /** Applies a uniform position, scale, rotation, or opacity update to any [OverlayItem]. */
     fun copyOverlayTransform(
         item: OverlayItem,
