@@ -37,10 +37,7 @@ object TimelineOperations {
     }
 
     /** Finds the clip index spanning [positionMs], or `null` when [clips] is empty. */
-    fun findClipIndexAt(
-        clips: List<VideoClip>,
-        positionMs: Long,
-    ): Int? {
+    fun findClipIndexAt(clips: List<VideoClip>, positionMs: Long): Int? {
         if (clips.isEmpty()) {
             return null
         }
@@ -126,10 +123,7 @@ object TimelineOperations {
     }
 
     /** Removes the clip matching [clipId]. */
-    fun deleteVideoClip(
-        state: ProjectState,
-        clipId: String,
-    ): ProjectState = state.copy(
+    fun deleteVideoClip(state: ProjectState, clipId: String): ProjectState = state.copy(
         videoClips = state.videoClips.filterNot { it.id == clipId },
     )
 
@@ -151,11 +145,7 @@ object TimelineOperations {
     }
 
     /** Moves a video clip from [fromIndex] to [toIndex]. */
-    fun reorderVideoClip(
-        state: ProjectState,
-        fromIndex: Int,
-        toIndex: Int,
-    ): ProjectState {
+    fun reorderVideoClip(state: ProjectState, fromIndex: Int, toIndex: Int): ProjectState {
         if (fromIndex !in state.videoClips.indices ||
             toIndex !in state.videoClips.indices ||
             fromIndex == toIndex
@@ -180,16 +170,12 @@ object TimelineOperations {
     )
 
     /** Adds or replaces an audio clip on the audio lane. */
-    fun addAudioClip(
-        state: ProjectState,
-        clip: AudioClip,
-    ): ProjectState = state.copy(audioClips = state.audioClips + clip)
+    fun addAudioClip(state: ProjectState, clip: AudioClip): ProjectState =
+        state.copy(audioClips = state.audioClips + clip)
 
     /** Removes the audio clip matching [audioId]. */
-    fun deleteAudioClip(
-        state: ProjectState,
-        audioId: String,
-    ): ProjectState = state.copy(audioClips = state.audioClips.filterNot { it.id == audioId })
+    fun deleteAudioClip(state: ProjectState, audioId: String): ProjectState =
+        state.copy(audioClips = state.audioClips.filterNot { it.id == audioId })
 
     /** Updates a single audio clip using [transform]. */
     fun updateAudioClip(
@@ -203,16 +189,12 @@ object TimelineOperations {
     )
 
     /** Adds an overlay item to the project. */
-    fun addOverlay(
-        state: ProjectState,
-        overlay: OverlayItem,
-    ): ProjectState = state.copy(overlays = state.overlays + overlay)
+    fun addOverlay(state: ProjectState, overlay: OverlayItem): ProjectState =
+        state.copy(overlays = state.overlays + overlay)
 
     /** Removes the overlay matching [overlayId]. */
-    fun deleteOverlay(
-        state: ProjectState,
-        overlayId: String,
-    ): ProjectState = state.copy(overlays = state.overlays.filterNot { it.id == overlayId })
+    fun deleteOverlay(state: ProjectState, overlayId: String): ProjectState =
+        state.copy(overlays = state.overlays.filterNot { it.id == overlayId })
 
     /** Updates the overlay matching [overlayId] using [transform]. */
     fun updateOverlay(
@@ -226,10 +208,7 @@ object TimelineOperations {
     )
 
     /** Brings the overlay matching [overlayId] above all other overlays. */
-    fun bringOverlayToFront(
-        state: ProjectState,
-        overlayId: String,
-    ): ProjectState {
+    fun bringOverlayToFront(state: ProjectState, overlayId: String): ProjectState {
         val maxZ = state.overlays.maxOfOrNull { it.zIndex } ?: 0
         return updateOverlay(state, overlayId) { item ->
             copyOverlayWithZIndex(item, maxZ + 1)
@@ -237,10 +216,7 @@ object TimelineOperations {
     }
 
     /** Sends the overlay matching [overlayId] behind all other overlays. */
-    fun sendOverlayToBack(
-        state: ProjectState,
-        overlayId: String,
-    ): ProjectState {
+    fun sendOverlayToBack(state: ProjectState, overlayId: String): ProjectState {
         val minZ = state.overlays.minOfOrNull { it.zIndex } ?: 0
         return updateOverlay(state, overlayId) { item ->
             copyOverlayWithZIndex(item, (minZ - 1).coerceAtLeast(0))
@@ -254,7 +230,9 @@ object TimelineOperations {
         timelinePositionMs: Long,
     ): ProjectState = updateOverlay(state, overlayId) { item ->
         val offset = (timelinePositionMs - item.startMs).coerceIn(0L, item.durationMs)
-        val existing = item.keyframes.firstOrNull { kotlin.math.abs(it.timeOffsetMs - offset) < 50L }
+        val existing = item.keyframes.firstOrNull {
+            kotlin.math.abs(it.timeOffsetMs - offset) < 50L
+        }
         val updatedKeys = if (existing != null) {
             item.keyframes.filterNot { it == existing }
         } else {
@@ -273,16 +251,12 @@ object TimelineOperations {
     }
 
     /** Adds a timed video effect range. */
-    fun addEffectRange(
-        state: ProjectState,
-        effect: EffectRange,
-    ): ProjectState = state.copy(effectRanges = state.effectRanges + effect)
+    fun addEffectRange(state: ProjectState, effect: EffectRange): ProjectState =
+        state.copy(effectRanges = state.effectRanges + effect)
 
     /** Removes a timed video effect range by [effectId]. */
-    fun deleteEffectRange(
-        state: ProjectState,
-        effectId: String,
-    ): ProjectState = state.copy(effectRanges = state.effectRanges.filterNot { it.id == effectId })
+    fun deleteEffectRange(state: ProjectState, effectId: String): ProjectState =
+        state.copy(effectRanges = state.effectRanges.filterNot { it.id == effectId })
 
     /** Applies a uniform position, scale, rotation, or opacity update to any [OverlayItem]. */
     fun copyOverlayTransform(
@@ -300,6 +274,7 @@ object TimelineOperations {
             rotationDegrees = rotationDegrees,
             opacity = opacity,
         )
+
         is OverlayItem.Sticker -> item.copy(
             offsetX = offsetX,
             offsetY = offsetY,
@@ -307,6 +282,7 @@ object TimelineOperations {
             rotationDegrees = rotationDegrees,
             opacity = opacity,
         )
+
         is OverlayItem.Doodle -> item.copy(
             offsetX = offsetX,
             offsetY = offsetY,
@@ -314,6 +290,7 @@ object TimelineOperations {
             rotationDegrees = rotationDegrees,
             opacity = opacity,
         )
+
         is OverlayItem.Pip -> item.copy(
             offsetX = offsetX,
             offsetY = offsetY,
@@ -321,6 +298,7 @@ object TimelineOperations {
             rotationDegrees = rotationDegrees,
             opacity = opacity,
         )
+
         is OverlayItem.Caption -> item.copy(
             offsetX = offsetX,
             offsetY = offsetY,
@@ -330,10 +308,7 @@ object TimelineOperations {
         )
     }
 
-    private fun copyOverlayWithZIndex(
-        item: OverlayItem,
-        zIndex: Int,
-    ): OverlayItem = when (item) {
+    private fun copyOverlayWithZIndex(item: OverlayItem, zIndex: Int): OverlayItem = when (item) {
         is OverlayItem.Text -> item.copy(zIndex = zIndex)
         is OverlayItem.Sticker -> item.copy(zIndex = zIndex)
         is OverlayItem.Doodle -> item.copy(zIndex = zIndex)

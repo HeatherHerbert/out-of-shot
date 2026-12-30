@@ -20,13 +20,12 @@ object AppModule {
     /** Provides the singleton Room database holding project drafts. */
     @Provides
     @Singleton
-    fun provideDatabase(
-        @ApplicationContext context: Context,
-    ): OutOfShotDatabase = Room.databaseBuilder(
-        context,
-        OutOfShotDatabase::class.java,
-        "out_of_shot.db",
-    ).build()
+    fun provideDatabase(@ApplicationContext context: Context): OutOfShotDatabase =
+        Room.databaseBuilder(
+            context,
+            OutOfShotDatabase::class.java,
+            "out_of_shot.db",
+        ).build()
 
     /** Provides the draft DAO from [database]. */
     @Provides

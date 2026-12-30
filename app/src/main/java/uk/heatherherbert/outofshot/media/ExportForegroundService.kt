@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import uk.heatherherbert.outofshot.R
@@ -17,11 +16,7 @@ import uk.heatherherbert.outofshot.R
 class ExportForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onStartCommand(
-        intent: Intent?,
-        flags: Int,
-        startId: Int,
-    ): Int {
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureChannel()
         val progress = intent?.getIntExtra(EXTRA_PROGRESS, 0) ?: 0
         startForeground(NOTIFICATION_ID, buildNotification(progress))
@@ -58,25 +53,15 @@ class ExportForegroundService : Service() {
         private const val EXTRA_PROGRESS = "extra_progress"
 
         /** Starts the foreground export notification service. */
-        fun start(
-            context: Context,
-            progressPercent: Int,
-        ) {
+        fun start(context: Context, progressPercent: Int) {
             val intent = Intent(context, ExportForegroundService::class.java).apply {
                 putExtra(EXTRA_PROGRESS, progressPercent)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            context.startForegroundService(intent)
         }
 
         /** Updates the notification progress bar. */
-        fun update(
-            context: Context,
-            progressPercent: Int,
-        ) {
+        fun update(context: Context, progressPercent: Int) {
             val manager = context.getSystemService(NotificationManager::class.java)
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_launcher_foreground)

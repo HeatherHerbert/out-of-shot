@@ -336,10 +336,7 @@ fun EditorScreen(
 }
 
 @Composable
-private fun ToolbarButton(
-    label: String,
-    onClick: () -> Unit,
-) {
+private fun ToolbarButton(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .height(44.dp)
@@ -358,11 +355,7 @@ private fun ToolbarButton(
 }
 
 @Composable
-private fun StripActionText(
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
+private fun StripActionText(label: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .height(36.dp)

@@ -1,6 +1,5 @@
 package uk.heatherherbert.outofshot.ui.editor
 
-import android.net.Uri
 import android.view.ViewGroup
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -95,10 +95,15 @@ fun PreviewCanvas(
         }
     }
 
-    LaunchedEffect(activeClip?.id, activeClip?.uriString, activeClip?.trimStartMs, activeClip?.trimEndMs) {
+    LaunchedEffect(
+        activeClip?.id,
+        activeClip?.uriString,
+        activeClip?.trimStartMs,
+        activeClip?.trimEndMs,
+    ) {
         if (activeClip != null && activeClip.kind == MediaKind.VIDEO && !activeClip.isMissing) {
             val item = MediaItem.Builder()
-                .setUri(Uri.parse(activeClip.uriString))
+                .setUri(activeClip.uriString.toUri())
                 .setClippingConfiguration(
                     MediaItem.ClippingConfiguration.Builder()
                         .setStartPositionMs(activeClip.trimStartMs)
@@ -130,7 +135,10 @@ fun PreviewCanvas(
         }
     }
 
-    val aspectRatio = (project.canvas.aspectRatio.widthRatio / project.canvas.aspectRatio.heightRatio)
+    val aspectRatio = (
+        project.canvas.aspectRatio.widthRatio /
+            project.canvas.aspectRatio.heightRatio
+        )
         .coerceIn(0.4f, 2.5f)
     val backgroundColor = when (val bg = project.canvas.background) {
         is CanvasBackground.ColorFill -> Color(bg.argbColor.toULong() shr 32)
@@ -246,6 +254,7 @@ fun PreviewCanvas(
                         isSelected = isSelected,
                         onSelect = { onSelectOverlay(overlay.id) },
                     )
+
                     else -> InteractiveOverlayLayer(
                         overlay = overlay,
                         isSelected = isSelected,
@@ -315,12 +324,14 @@ private fun InteractiveOverlayLayer(
                     },
                 )
             }
+
             is OverlayItem.Sticker -> {
                 Text(
                     text = overlay.emojiOrLabel,
                     fontSize = 44.sp,
                 )
             }
+
             is OverlayItem.Caption -> {
                 Text(
                     text = overlay.text,
@@ -333,6 +344,7 @@ private fun InteractiveOverlayLayer(
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
+
             is OverlayItem.Pip -> {
                 Box(
                     modifier = Modifier
@@ -349,6 +361,7 @@ private fun InteractiveOverlayLayer(
                     )
                 }
             }
+
             is OverlayItem.Doodle -> Unit
         }
     }

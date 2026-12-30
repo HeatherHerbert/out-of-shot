@@ -11,16 +11,11 @@ import javax.inject.Singleton
 import uk.heatherherbert.outofshot.util.AppLogger
 
 /** Result of a completed voice-over recording. */
-data class RecordedVoiceOver(
-    val filePath: String,
-    val durationMs: Long,
-)
+data class RecordedVoiceOver(val filePath: String, val durationMs: Long)
 
 /** Records local AAC voice-over audio straight into app-private storage. */
 @Singleton
-class VoiceOverRecorder @Inject constructor(
-    @ApplicationContext private val context: Context,
-) {
+class VoiceOverRecorder @Inject constructor(@ApplicationContext private val context: Context) {
     private var recorder: MediaRecorder? = null
     private var outputFile: File? = null
     private var startedAtMs: Long = 0L

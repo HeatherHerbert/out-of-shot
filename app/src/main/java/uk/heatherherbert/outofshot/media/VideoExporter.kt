@@ -34,17 +34,11 @@ import uk.heatherherbert.outofshot.util.StorageEstimator
 sealed interface ExportUiState {
     data object Idle : ExportUiState
 
-    data class Running(
-        val progressPercent: Int,
-    ) : ExportUiState
+    data class Running(val progressPercent: Int) : ExportUiState
 
-    data class Completed(
-        val outputUriString: String,
-    ) : ExportUiState
+    data class Completed(val outputUriString: String) : ExportUiState
 
-    data class Failed(
-        val message: String,
-    ) : ExportUiState
+    data class Failed(val message: String) : ExportUiState
 }
 
 /**
@@ -174,46 +168,46 @@ class VideoExporter @Inject constructor(
         }
     }
 
-    private suspend fun saveToGallery(
-        tempFile: File,
-        projectTitle: String,
-    ): Uri? = withContext(ioDispatcher) {
-        val safeTitle = projectTitle.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "OutOfShot" }
-        val fileName = "${safeTitle}_${System.currentTimeMillis()}.mp4"
-        val values = ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
-            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(
-                    MediaStore.Video.Media.RELATIVE_PATH,
-                    "${Environment.DIRECTORY_MOVIES}/OutOfShot",
-                )
-                put(MediaStore.Video.Media.IS_PENDING, 1)
-            }
-        }
-        val resolver = context.contentResolver
-        val targetUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-            ?: return@withContext null
-
-        try {
-            resolver.openOutputStream(targetUri)?.use { output ->
-                FileInputStream(tempFile).use { input ->
-                    input.copyTo(output)
+    private suspend fun saveToGallery(tempFile: File, projectTitle: String): Uri? =
+        withContext(ioDispatcher) {
+            val safeTitle = projectTitle
+                .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                .ifBlank { "OutOfShot" }
+            val fileName = "${safeTitle}_${System.currentTimeMillis()}.mp4"
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(
+                        MediaStore.Video.Media.RELATIVE_PATH,
+                        "${Environment.DIRECTORY_MOVIES}/OutOfShot",
+                    )
+                    put(MediaStore.Video.Media.IS_PENDING, 1)
                 }
-            } ?: return@withContext null
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                values.clear()
-                values.put(MediaStore.Video.Media.IS_PENDING, 0)
-                resolver.update(targetUri, values, null, null)
             }
-            targetUri
-        } catch (e: java.io.IOException) {
-            AppLogger.e("Failed to copy export into Gallery.", e)
-            resolver.delete(targetUri, null, null)
-            null
+            val resolver = context.contentResolver
+            val targetUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return@withContext null
+
+            try {
+                resolver.openOutputStream(targetUri)?.use { output ->
+                    FileInputStream(tempFile).use { input ->
+                        input.copyTo(output)
+                    }
+                } ?: return@withContext null
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    values.clear()
+                    values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                    resolver.update(targetUri, values, null, null)
+                }
+                targetUri
+            } catch (e: java.io.IOException) {
+                AppLogger.e("Failed to copy export into Gallery.", e)
+                resolver.delete(targetUri, null, null)
+                null
+            }
         }
-    }
 
     private companion object {
         const val PROGRESS_POLL_INTERVAL_MS = 200L

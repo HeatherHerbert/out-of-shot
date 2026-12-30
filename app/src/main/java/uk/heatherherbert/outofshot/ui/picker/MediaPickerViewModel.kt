@@ -22,9 +22,8 @@ data class MediaPickerUiState(
 
 /** ViewModel backing the in-app Video/Photo/All Media Picker. */
 @HiltViewModel
-class MediaPickerViewModel @Inject constructor(
-    private val scanner: LocalMediaScanner,
-) : ViewModel() {
+class MediaPickerViewModel @Inject constructor(private val scanner: LocalMediaScanner) :
+    ViewModel() {
     private val _uiState = MutableStateFlow(MediaPickerUiState())
 
     /** Current picker state. */

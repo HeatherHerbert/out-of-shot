@@ -11,13 +11,9 @@ import uk.heatherherbert.outofshot.domain.model.ProjectState
 
 /** Result returned when decoding a persisted project JSON payload. */
 sealed interface ProjectDecodeResult {
-    data class Success(
-        val state: ProjectState,
-    ) : ProjectDecodeResult
+    data class Success(val state: ProjectState) : ProjectDecodeResult
 
-    data class Failure(
-        val reason: String,
-    ) : ProjectDecodeResult
+    data class Failure(val reason: String) : ProjectDecodeResult
 }
 
 /**

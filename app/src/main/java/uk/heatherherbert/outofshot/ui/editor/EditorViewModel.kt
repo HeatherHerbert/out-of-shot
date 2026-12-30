@@ -129,7 +129,10 @@ class EditorViewModel @Inject constructor(
         }
         val project = ProjectState(
             id = UUID.randomUUID().toString(),
-            title = "Edit ${java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale.UK).format(java.util.Date(now))}",
+            title = "Edit ${java.text.SimpleDateFormat(
+                "dd MMM HH:mm",
+                java.util.Locale.UK,
+            ).format(java.util.Date(now))}",
             createdAtMs = now,
             updatedAtMs = now,
             videoClips = clips,
@@ -193,7 +196,12 @@ class EditorViewModel @Inject constructor(
                 sourceDurationMs = item.durationMs.coerceAtLeast(1_000L),
             )
         }
-        commitEdit(_uiState.value.project.copy(videoClips = _uiState.value.project.videoClips + newClips))
+        commitEdit(
+            _uiState.value.project.copy(
+                videoClips =
+                    _uiState.value.project.videoClips + newClips,
+            ),
+        )
     }
 
     /** Appends a blank clip at the end of the timeline. */
@@ -205,7 +213,12 @@ class EditorViewModel @Inject constructor(
             kind = MediaKind.BLANK,
             sourceDurationMs = DEFAULT_STILL_DURATION_MS,
         )
-        commitEdit(_uiState.value.project.copy(videoClips = _uiState.value.project.videoClips + blank))
+        commitEdit(
+            _uiState.value.project.copy(
+                videoClips =
+                    _uiState.value.project.videoClips + blank,
+            ),
+        )
     }
 
     fun undo() {
@@ -313,18 +326,21 @@ class EditorViewModel @Inject constructor(
                 )
                 _uiState.value = _uiState.value.copy(selectedOverlayId = null)
             }
+
             current.selectedAudioId != null -> {
                 commitEdit(
                     TimelineOperations.deleteAudioClip(current.project, current.selectedAudioId),
                 )
                 _uiState.value = _uiState.value.copy(selectedAudioId = null)
             }
+
             current.selectedEffectId != null -> {
                 commitEdit(
                     TimelineOperations.deleteEffectRange(current.project, current.selectedEffectId),
                 )
                 _uiState.value = _uiState.value.copy(selectedEffectId = null)
             }
+
             current.selectedClipId != null -> {
                 val updated = TimelineOperations.deleteVideoClip(
                     current.project,
@@ -343,10 +359,7 @@ class EditorViewModel @Inject constructor(
         commitEdit(TimelineOperations.duplicateVideoClip(_uiState.value.project, clipId))
     }
 
-    fun reorderClip(
-        fromIndex: Int,
-        toIndex: Int,
-    ) {
+    fun reorderClip(fromIndex: Int, toIndex: Int) {
         commitEdit(TimelineOperations.reorderVideoClip(_uiState.value.project, fromIndex, toIndex))
     }
 
@@ -364,10 +377,7 @@ class EditorViewModel @Inject constructor(
         )
     }
 
-    fun updateSelectedClipSpeed(
-        speed: Float,
-        curve: SpeedCurvePreset = SpeedCurvePreset.NONE,
-    ) {
+    fun updateSelectedClipSpeed(speed: Float, curve: SpeedCurvePreset = SpeedCurvePreset.NONE) {
         val clipId = _uiState.value.selectedClipId ?: return
         commitEdit(
             TimelineOperations.updateVideoClip(_uiState.value.project, clipId) {
@@ -435,13 +445,13 @@ class EditorViewModel @Inject constructor(
         commitEdit(_uiState.value.project.copy(canvas = updated))
     }
 
-    fun updateGlobalFilter(
-        preset: FilterPreset,
-        intensity: Float,
-    ) {
+    fun updateGlobalFilter(preset: FilterPreset, intensity: Float) {
         commitEdit(
             _uiState.value.project.copy(
-                globalFilter = FilterConfig(preset = preset, intensity = intensity.coerceIn(0f, 1f)),
+                globalFilter = FilterConfig(
+                    preset = preset,
+                    intensity = intensity.coerceIn(0f, 1f),
+                ),
             ),
         )
     }
@@ -487,10 +497,7 @@ class EditorViewModel @Inject constructor(
         selectOverlay(overlay.id)
     }
 
-    fun addStickerOverlay(
-        emojiOrLabel: String,
-        imageUriString: String? = null,
-    ) {
+    fun addStickerOverlay(emojiOrLabel: String, imageUriString: String? = null) {
         val overlay = OverlayItem.Sticker(
             id = UUID.randomUUID().toString(),
             emojiOrLabel = emojiOrLabel,
@@ -527,10 +534,7 @@ class EditorViewModel @Inject constructor(
         selectOverlay(overlay.id)
     }
 
-    fun addCaptionOverlay(
-        text: String,
-        template: CaptionTemplate,
-    ) {
+    fun addCaptionOverlay(text: String, template: CaptionTemplate) {
         if (text.isBlank()) {
             return
         }

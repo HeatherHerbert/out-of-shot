@@ -1,6 +1,6 @@
 package uk.heatherherbert.outofshot.media
 
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -36,7 +36,7 @@ object CompositionBuilder {
                 )
                 .build()
             val mediaItemBuilder = MediaItem.Builder()
-                .setUri(Uri.parse(clip.uriString))
+                .setUri(clip.uriString.toUri())
                 .setClippingConfiguration(clipping)
             if (clip.kind == MediaKind.IMAGE) {
                 mediaItemBuilder.setImageDurationMs(
@@ -67,7 +67,7 @@ object CompositionBuilder {
                     )
                     .build()
                 val mediaItem = MediaItem.Builder()
-                    .setUri(Uri.parse(audio.uriString))
+                    .setUri(audio.uriString.toUri())
                     .setClippingConfiguration(clipping)
                     .build()
                 EditedMediaItem.Builder(mediaItem)

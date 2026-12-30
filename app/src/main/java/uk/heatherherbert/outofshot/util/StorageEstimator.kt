@@ -18,10 +18,7 @@ object StorageEstimator {
      *
      * Returns `0` when [durationMs] is non-positive.
      */
-    fun estimateBytes(
-        durationMs: Long,
-        config: ExportConfig,
-    ): Long {
+    fun estimateBytes(durationMs: Long, config: ExportConfig): Long {
         if (durationMs <= 0L) {
             return 0L
         }

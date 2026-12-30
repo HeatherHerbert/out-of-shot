@@ -43,11 +43,7 @@ data class CanvasConfig(
 
 /** Standard mobile and landscape canvas ratios matching InShot. */
 @Serializable
-enum class AspectRatioPreset(
-    val label: String,
-    val widthRatio: Float,
-    val heightRatio: Float,
-) {
+enum class AspectRatioPreset(val label: String, val widthRatio: Float, val heightRatio: Float) {
     ORIGINAL("Original", 9f, 16f),
     PORTRAIT_9_16("9:16", 9f, 16f),
     PORTRAIT_4_5("4:5", 4f, 5f),
@@ -68,14 +64,10 @@ enum class CanvasFitMode {
 @Serializable
 sealed interface CanvasBackground {
     @Serializable
-    data class ColorFill(
-        val argbColor: Long,
-    ) : CanvasBackground
+    data class ColorFill(val argbColor: Long) : CanvasBackground
 
     @Serializable
-    data class BlurredFrame(
-        val intensity: Float = 0.5f,
-    ) : CanvasBackground
+    data class BlurredFrame(val intensity: Float = 0.5f) : CanvasBackground
 }
 
 /** Type of source media on the main video track or PIP layer. */
@@ -125,9 +117,7 @@ data class VideoClip(
 
 /** Speed ramp preset applied across a video clip. */
 @Serializable
-enum class SpeedCurvePreset(
-    val label: String,
-) {
+enum class SpeedCurvePreset(val label: String) {
     NONE("Normal"),
     MONTAGE("Montage"),
     HERO("Hero"),
@@ -138,9 +128,7 @@ enum class SpeedCurvePreset(
 
 /** Transition played between consecutive video clips. */
 @Serializable
-enum class TransitionType(
-    val label: String,
-) {
+enum class TransitionType(val label: String) {
     NONE("None"),
     FADE("Fade"),
     DISSOLVE("Dissolve"),
@@ -184,9 +172,7 @@ data class Keyframe(
 
 /** In/out/combo motion animation for overlays. */
 @Serializable
-enum class OverlayAnimation(
-    val label: String,
-) {
+enum class OverlayAnimation(val label: String) {
     NONE("None"),
     FADE("Fade"),
     POP("Pop"),
@@ -197,9 +183,7 @@ enum class OverlayAnimation(
 
 /** Font choices bundled with Out of Shot (all SIL OFL). */
 @Serializable
-enum class OverlayFont(
-    val label: String,
-) {
+enum class OverlayFont(val label: String) {
     FREDOKA("Fredoka"),
     NUNITO_SANS("Nunito Sans"),
     BANGERS("Bangers"),
@@ -240,16 +224,11 @@ data class DoodleStroke(
 
 /** Point in normalized preview coordinates (`0f..1f`). */
 @Serializable
-data class NormalizedPoint(
-    val x: Float,
-    val y: Float,
-)
+data class NormalizedPoint(val x: Float, val y: Float)
 
 /** Brush styles matching the reference InShot doodle panel. */
 @Serializable
-enum class DoodleBrush(
-    val label: String,
-) {
+enum class DoodleBrush(val label: String) {
     SOLID("Solid"),
     DASHED("Dashed"),
     ARROW("Arrow"),
@@ -385,9 +364,7 @@ data class EffectRange(
 
 /** Effect category tabs mirroring InShot. */
 @Serializable
-enum class EffectCategory(
-    val label: String,
-) {
+enum class EffectCategory(val label: String) {
     BASIC("Basic"),
     GLITCH("Glitch"),
     FADE("Fade"),
@@ -398,10 +375,7 @@ enum class EffectCategory(
 
 /** Built-in offline video effects rendered via Media3 GL/Matrix effects. */
 @Serializable
-enum class VideoEffectType(
-    val label: String,
-    val category: EffectCategory,
-) {
+enum class VideoEffectType(val label: String, val category: EffectCategory) {
     ZOOM_IN("Zoom In", EffectCategory.BASIC),
     ZOOM_OUT("Zoom Out", EffectCategory.BASIC),
     TREMBLE("Tremble", EffectCategory.BASIC),
@@ -424,9 +398,7 @@ data class FilterConfig(
 
 /** Offline colour filter presets with warm, welcoming tones by default. */
 @Serializable
-enum class FilterPreset(
-    val label: String,
-) {
+enum class FilterPreset(val label: String) {
     ORIGINAL("Original"),
     BRIGHT("Bright"),
     BLUSH("Blush"),
@@ -477,10 +449,7 @@ data class ExportConfig(
 
 /** Supported export heights (filtered at runtime to device encoder capabilities). */
 @Serializable
-enum class ExportResolution(
-    val label: String,
-    val shortSidePx: Int,
-) {
+enum class ExportResolution(val label: String, val shortSidePx: Int) {
     HD_720P("720p", 720),
     FHD_1080P("1080p", 1080),
     QHD_2K("2K", 1440),
@@ -489,10 +458,7 @@ enum class ExportResolution(
 
 /** Supported export frame rates. */
 @Serializable
-enum class ExportFrameRate(
-    val label: String,
-    val fps: Int,
-) {
+enum class ExportFrameRate(val label: String, val fps: Int) {
     FPS_24("24fps", 24),
     FPS_25("25fps", 25),
     FPS_30("30fps", 30),

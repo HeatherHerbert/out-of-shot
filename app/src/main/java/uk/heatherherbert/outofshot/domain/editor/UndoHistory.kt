@@ -9,10 +9,7 @@ private const val DEFAULT_MAX_HISTORY_SIZE = 40
  * @param initial Initial snapshot.
  * @param maxEntries Maximum number of undo steps retained in memory.
  */
-class UndoHistory<T>(
-    initial: T,
-    private val maxEntries: Int = DEFAULT_MAX_HISTORY_SIZE,
-) {
+class UndoHistory<T>(initial: T, private val maxEntries: Int = DEFAULT_MAX_HISTORY_SIZE) {
     private val undoStack = ArrayDeque<T>()
     private val redoStack = ArrayDeque<T>()
 

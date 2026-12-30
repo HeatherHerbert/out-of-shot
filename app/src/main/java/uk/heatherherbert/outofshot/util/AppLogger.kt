@@ -26,20 +26,14 @@ object AppLogger {
     }
 
     /** Logs a warning message when running a debug build. */
-    fun w(
-        message: String,
-        throwable: Throwable? = null,
-    ) {
+    fun w(message: String, throwable: Throwable? = null) {
         if (BuildConfig.DEBUG) {
             Log.w(TAG, message, throwable)
         }
     }
 
     /** Logs an error message when running a debug build. */
-    fun e(
-        message: String,
-        throwable: Throwable? = null,
-    ) {
+    fun e(message: String, throwable: Throwable? = null) {
         if (BuildConfig.DEBUG) {
             Log.e(TAG, message, throwable)
         }

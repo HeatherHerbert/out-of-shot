@@ -13,9 +13,8 @@ import uk.heatherherbert.outofshot.data.repository.DraftSummary
 
 /** ViewModel backing the Drafts Home screen. */
 @HiltViewModel
-class HomeViewModel @Inject constructor(
-    private val draftRepository: DraftRepository,
-) : ViewModel() {
+class HomeViewModel @Inject constructor(private val draftRepository: DraftRepository) :
+    ViewModel() {
     /** Observable list of saved project drafts, most recently edited first. */
     val drafts: StateFlow<List<DraftSummary>> = draftRepository.observeDrafts()
         .stateIn(
@@ -25,10 +24,7 @@ class HomeViewModel @Inject constructor(
         )
 
     /** Renames an existing draft. */
-    fun renameDraft(
-        draftId: String,
-        newTitle: String,
-    ) {
+    fun renameDraft(draftId: String, newTitle: String) {
         viewModelScope.launch {
             draftRepository.renameDraft(draftId, newTitle)
         }

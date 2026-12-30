@@ -308,11 +308,7 @@ fun MediaPickerScreen(
 }
 
 @Composable
-private fun FilterTabChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
+private fun FilterTabChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
@@ -358,11 +354,7 @@ private fun BlankCanvasTile(onClick: () -> Unit) {
 }
 
 @Composable
-private fun MediaGridTile(
-    item: DeviceMediaItem,
-    selectionNumber: Int?,
-    onClick: () -> Unit,
-) {
+private fun MediaGridTile(item: DeviceMediaItem, selectionNumber: Int?, onClick: () -> Unit) {
     val isSelected = selectionNumber != null
     Box(
         modifier = Modifier

@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,13 +71,15 @@ fun TimelinePanel(
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
 
-    LaunchedEffect(scrollState.value, dpPerSecond) {
-        val currentMs = with(density) {
-            val dpValue = scrollState.value.toDp().value
-            ((dpValue / dpPerSecond) * 1_000f).toLong().coerceIn(0L, totalMs)
-        }
-        if (kotlin.math.abs(currentMs - playheadMs) > 120L) {
-            onSeek(currentMs)
+    LaunchedEffect(scrollState, dpPerSecond, totalMs) {
+        snapshotFlow { scrollState.value }.collect { scrollPx ->
+            val currentMs = with(density) {
+                val dpValue = scrollPx.toDp().value
+                ((dpValue / dpPerSecond) * 1_000f).toLong().coerceIn(0L, totalMs)
+            }
+            if (kotlin.math.abs(currentMs - playheadMs) > 120L) {
+                onSeek(currentMs)
+            }
         }
     }
 

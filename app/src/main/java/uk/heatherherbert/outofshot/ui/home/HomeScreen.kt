@@ -204,10 +204,7 @@ private fun HomeHeader(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun NewProjectBanner(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun NewProjectBanner(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Button(
         onClick = onClick,
         modifier = modifier

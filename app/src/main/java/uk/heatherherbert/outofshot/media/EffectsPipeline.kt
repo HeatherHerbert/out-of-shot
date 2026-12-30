@@ -57,6 +57,7 @@ object EffectsPipeline {
         val result = mutableListOf<Effect>()
         when (config.preset) {
             FilterPreset.ORIGINAL -> Unit
+
             FilterPreset.BRIGHT -> {
                 val boost = 1f + 0.16f * amount
                 result.add(
@@ -67,6 +68,7 @@ object EffectsPipeline {
                         .build(),
                 )
             }
+
             FilterPreset.BLUSH -> {
                 result.add(
                     RgbAdjustment.Builder()
@@ -76,6 +78,7 @@ object EffectsPipeline {
                         .build(),
                 )
             }
+
             FilterPreset.LATTE -> {
                 result.add(
                     RgbAdjustment.Builder()
@@ -86,6 +89,7 @@ object EffectsPipeline {
                 )
                 result.add(Contrast(0.12f * amount))
             }
+
             FilterPreset.VINTAGE -> {
                 result.add(
                     HslAdjustment.Builder()
@@ -100,6 +104,7 @@ object EffectsPipeline {
                         .build(),
                 )
             }
+
             FilterPreset.MOODY -> {
                 result.add(Contrast(0.24f * amount))
                 result.add(
@@ -109,6 +114,7 @@ object EffectsPipeline {
                         .build(),
                 )
             }
+
             FilterPreset.CREAM -> {
                 result.add(
                     RgbAdjustment.Builder()
@@ -119,6 +125,7 @@ object EffectsPipeline {
                 )
                 result.add(Contrast(-0.08f * amount))
             }
+
             FilterPreset.MINT -> {
                 result.add(
                     RgbAdjustment.Builder()
@@ -128,6 +135,7 @@ object EffectsPipeline {
                         .build(),
                 )
             }
+
             FilterPreset.AMBER -> {
                 result.add(
                     RgbAdjustment.Builder()
@@ -137,6 +145,7 @@ object EffectsPipeline {
                         .build(),
                 )
             }
+
             FilterPreset.MONO -> {
                 result.add(
                     HslAdjustment.Builder()

@@ -1,7 +1,7 @@
 package uk.heatherherbert.outofshot.data.repository
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.FileNotFoundException
 import java.util.UUID
@@ -67,6 +67,7 @@ class DraftRepository @Inject constructor(
                 }
                 result.state.copy(videoClips = checkedClips)
             }
+
             is ProjectDecodeResult.Failure -> {
                 AppLogger.e("Failed to decode draft JSON.")
                 null
@@ -95,10 +96,7 @@ class DraftRepository @Inject constructor(
     }
 
     /** Renames the draft matching [id] to [newTitle]. */
-    suspend fun renameDraft(
-        id: String,
-        newTitle: String,
-    ) = withContext(ioDispatcher) {
+    suspend fun renameDraft(id: String, newTitle: String) = withContext(ioDispatcher) {
         val existing = loadDraft(id) ?: return@withContext
         val trimmed = newTitle.trim().ifEmpty { existing.title }
         saveDraft(existing.copy(title = trimmed))
@@ -129,7 +127,7 @@ class DraftRepository @Inject constructor(
             return false
         }
         return try {
-            val uri = Uri.parse(uriString)
+            val uri = uriString.toUri()
             context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
         } catch (e: FileNotFoundException) {
             false

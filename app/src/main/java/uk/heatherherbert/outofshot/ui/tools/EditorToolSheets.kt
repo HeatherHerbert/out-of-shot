@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.media3.common.util.UnstableApi
 import uk.heatherherbert.outofshot.R
 import uk.heatherherbert.outofshot.data.media.DeviceAudioItem
@@ -175,11 +177,7 @@ private fun SheetTitle(text: String) {
 }
 
 @Composable
-private fun ToolChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
+private fun ToolChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
@@ -197,11 +195,9 @@ private fun ToolChip(
     }
 }
 
+@UnstableApi
 @Composable
-private fun CanvasSheet(
-    uiState: EditorUiState,
-    viewModel: EditorViewModel,
-) {
+private fun CanvasSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
     SheetTitle(stringResource(R.string.tool_canvas))
     Text(stringResource(R.string.canvas_ratio), color = PolyculeColors.MutedOnDark)
     Row(
@@ -255,10 +251,7 @@ private fun CanvasSheet(
 
 @UnstableApi
 @Composable
-private fun AudioSheet(
-    uiState: EditorUiState,
-    viewModel: EditorViewModel,
-) {
+private fun AudioSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
     val context = LocalContext.current
     val audioPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -367,10 +360,7 @@ private fun AudioSheet(
 
 @UnstableApi
 @Composable
-private fun StickerSheet(
-    viewModel: EditorViewModel,
-    onDismiss: () -> Unit,
-) {
+private fun StickerSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
     SheetTitle(stringResource(R.string.tool_sticker))
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -396,13 +386,10 @@ private fun StickerSheet(
 
 @UnstableApi
 @Composable
-private fun TextSheet(
-    viewModel: EditorViewModel,
-    onDismiss: () -> Unit,
-) {
+private fun TextSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var font by remember { mutableStateOf(OverlayFont.FREDOKA) }
-    var colorArgb by remember { mutableStateOf(0xFFFFFFFFL) }
+    var colorArgb by remember { mutableLongStateOf(0xFFFFFFFFL) }
     var usePill by remember { mutableStateOf(true) }
     var animation by remember { mutableStateOf(OverlayAnimation.NONE) }
 
@@ -473,12 +460,9 @@ private fun TextSheet(
 
 @UnstableApi
 @Composable
-private fun DoodleSheet(
-    viewModel: EditorViewModel,
-    onDismiss: () -> Unit,
-) {
+private fun DoodleSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
     var brush by remember { mutableStateOf(DoodleBrush.SOLID) }
-    var colorArgb by remember { mutableStateOf(0xFF55CDFCL) }
+    var colorArgb by remember { mutableLongStateOf(0xFF55CDFCL) }
     var brushWidth by remember { mutableFloatStateOf(6f) }
     var opacity by remember { mutableFloatStateOf(1f) }
     val strokes = remember { mutableStateListOf<DoodleStroke>() }
@@ -649,10 +633,7 @@ private fun EffectSheet(viewModel: EditorViewModel) {
 
 @UnstableApi
 @Composable
-private fun FilterSheet(
-    uiState: EditorUiState,
-    viewModel: EditorViewModel,
-) {
+private fun FilterSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
     val active = uiState.project.globalFilter
     SheetTitle(stringResource(R.string.tool_filter))
     Row(
@@ -674,10 +655,7 @@ private fun FilterSheet(
 
 @UnstableApi
 @Composable
-private fun AdjustSheet(
-    uiState: EditorUiState,
-    viewModel: EditorViewModel,
-) {
+private fun AdjustSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
     val adj = uiState.project.globalAdjustments
     SheetTitle(stringResource(R.string.tool_adjust))
     SliderRow(stringResource(R.string.adjust_lightness), adj.lightness, -1f..1f) {
@@ -720,10 +698,7 @@ private fun AdjustSheet(
 
 @UnstableApi
 @Composable
-private fun SpeedSheet(
-    uiState: EditorUiState,
-    viewModel: EditorViewModel,
-) {
+private fun SpeedSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
     val clip = uiState.project.videoClips.firstOrNull { it.id == uiState.selectedClipId }
     val currentSpeed = clip?.speed ?: 1f
     val currentCurve = clip?.speedCurve ?: SpeedCurvePreset.NONE
@@ -750,10 +725,7 @@ private fun SpeedSheet(
 
 @UnstableApi
 @Composable
-private fun VolumeSheet(
-    uiState: EditorUiState,
-    viewModel: EditorViewModel,
-) {
+private fun VolumeSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
     val clip = uiState.project.videoClips.firstOrNull { it.id == uiState.selectedClipId }
     SheetTitle(stringResource(R.string.tool_volume))
     SliderRow("Clip Volume", clip?.volume ?: 1f, 0f..2f) {
@@ -763,10 +735,7 @@ private fun VolumeSheet(
 
 @UnstableApi
 @Composable
-private fun CropSheet(
-    uiState: EditorUiState,
-    viewModel: EditorViewModel,
-) {
+private fun CropSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
     val clip = uiState.project.videoClips.firstOrNull { it.id == uiState.selectedClipId }
     SheetTitle(stringResource(R.string.tool_crop))
     SliderRow("Zoom", clip?.cropZoom ?: 1f, 1f..4f) {
@@ -776,10 +745,7 @@ private fun CropSheet(
 
 @UnstableApi
 @Composable
-private fun TransitionSheet(
-    uiState: EditorUiState,
-    viewModel: EditorViewModel,
-) {
+private fun TransitionSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
     val clip = uiState.project.videoClips.firstOrNull { it.id == uiState.selectedClipId }
     SheetTitle(stringResource(R.string.tool_transition))
     Row(
@@ -798,10 +764,7 @@ private fun TransitionSheet(
 
 @UnstableApi
 @Composable
-private fun CaptionsSheet(
-    viewModel: EditorViewModel,
-    onDismiss: () -> Unit,
-) {
+private fun CaptionsSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
     var captionText by remember { mutableStateOf("") }
     var template by remember { mutableStateOf(CaptionTemplate.TRANS_BLUE_PILL) }
 
@@ -856,10 +819,7 @@ private fun CaptionsSheet(
 
 @UnstableApi
 @Composable
-private fun ChromaKeySheet(
-    uiState: EditorUiState,
-    viewModel: EditorViewModel,
-) {
+private fun ChromaKeySheet(uiState: EditorUiState, viewModel: EditorViewModel) {
     val pip = uiState.project.overlays
         .firstOrNull { it.id == uiState.selectedOverlayId } as? OverlayItem.Pip
     val config = pip?.chromaKey ?: ChromaKeyConfig()
@@ -974,6 +934,7 @@ private fun ExportSheet(
                 Text(stringResource(R.string.export_start))
             }
         }
+
         is ExportUiState.Running -> {
             Text(
                 text = "${exportState.progressPercent}%",
@@ -993,7 +954,9 @@ private fun ExportSheet(
                 Text(stringResource(R.string.export_cancel), color = PolyculeColors.ErrorWarm)
             }
         }
+
         is ExportUiState.Completed -> {
+            val shareChooserTitle = stringResource(R.string.export_share)
             Text(
                 text = stringResource(R.string.export_done_title),
                 style = MaterialTheme.typography.titleLarge,
@@ -1003,11 +966,11 @@ private fun ExportSheet(
                 onClick = {
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "video/mp4"
-                        putExtra(Intent.EXTRA_STREAM, Uri.parse(exportState.outputUriString))
+                        putExtra(Intent.EXTRA_STREAM, exportState.outputUriString.toUri())
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     context.startActivity(
-                        Intent.createChooser(shareIntent, context.getString(R.string.export_share)),
+                        Intent.createChooser(shareIntent, shareChooserTitle),
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -1028,6 +991,7 @@ private fun ExportSheet(
                 Text(stringResource(R.string.editor_done), color = PolyculeColors.White)
             }
         }
+
         is ExportUiState.Failed -> {
             Text(
                 text = stringResource(R.string.export_error_title),
