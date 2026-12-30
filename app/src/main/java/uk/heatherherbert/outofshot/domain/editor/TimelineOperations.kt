@@ -5,12 +5,22 @@ import uk.heatherherbert.outofshot.domain.model.AudioClip
 import uk.heatherherbert.outofshot.domain.model.EffectRange
 import uk.heatherherbert.outofshot.domain.model.Keyframe
 import uk.heatherherbert.outofshot.domain.model.MIN_CLIP_DURATION_MS
+import uk.heatherherbert.outofshot.domain.model.MediaKind
 import uk.heatherherbert.outofshot.domain.model.OverlayItem
 import uk.heatherherbert.outofshot.domain.model.ProjectState
 import uk.heatherherbert.outofshot.domain.model.VideoClip
 
 /** Result of advancing the playback position by one tick. */
 data class PlayheadStep(val nextPositionMs: Long, val reachedEnd: Boolean)
+
+/** Evaluated spatial transform for an overlay at a specific timeline timestamp. */
+data class EvaluatedTransform(
+    val offsetX: Float,
+    val offsetY: Float,
+    val scale: Float,
+    val rotationDegrees: Float,
+    val opacity: Float,
+)
 
 /**
  * Pure, side-effect-free timeline editing operations returning updated [ProjectState] copies.
@@ -193,6 +203,87 @@ object TimelineOperations {
         val moved = updated.removeAt(fromIndex)
         updated.add(toIndex, moved)
         return state.copy(videoClips = updated)
+    }
+
+    /** Replaces a clip's underlying source media in place and clears any missing-media flag. */
+    fun replaceVideoClipMedia(
+        state: ProjectState,
+        clipId: String,
+        newUriString: String,
+        newDisplayName: String,
+        newKind: MediaKind,
+        newDurationMs: Long,
+    ): ProjectState = updateVideoClip(state, clipId) { clip ->
+        val safeDuration = newDurationMs.coerceAtLeast(MIN_CLIP_DURATION_MS)
+        clip.copy(
+            uriString = newUriString,
+            displayName = newDisplayName,
+            kind = newKind,
+            sourceDurationMs = safeDuration,
+            trimStartMs = 0L,
+            trimEndMs = safeDuration,
+            isMissing = false,
+        )
+    }
+
+    /** Evaluates an overlay's transform at [playheadMs], interpolating smoothly across keyframes. */
+    fun evaluateOverlayTransformAt(
+        overlay: OverlayItem,
+        playheadMs: Long,
+    ): EvaluatedTransform {
+        val keys = overlay.keyframes
+        if (keys.isEmpty()) {
+            return EvaluatedTransform(
+                offsetX = overlay.offsetX,
+                offsetY = overlay.offsetY,
+                scale = overlay.scale,
+                rotationDegrees = overlay.rotationDegrees,
+                opacity = overlay.opacity,
+            )
+        }
+        val localMs = (playheadMs - overlay.startMs).coerceIn(0L, overlay.durationMs)
+        val first = keys.first()
+        val last = keys.last()
+        if (localMs <= first.timeOffsetMs) {
+            return EvaluatedTransform(
+                first.offsetX,
+                first.offsetY,
+                first.scale,
+                first.rotationDegrees,
+                first.opacity,
+            )
+        }
+        if (localMs >= last.timeOffsetMs) {
+            return EvaluatedTransform(
+                last.offsetX,
+                last.offsetY,
+                last.scale,
+                last.rotationDegrees,
+                last.opacity,
+            )
+        }
+        for (i in 0 until keys.lastIndex) {
+            val a = keys[i]
+            val b = keys[i + 1]
+            if (localMs in a.timeOffsetMs..b.timeOffsetMs) {
+                val span = (b.timeOffsetMs - a.timeOffsetMs).coerceAtLeast(1L).toFloat()
+                val t = ((localMs - a.timeOffsetMs) / span).coerceIn(0f, 1f)
+                return EvaluatedTransform(
+                    offsetX = a.offsetX + (b.offsetX - a.offsetX) * t,
+                    offsetY = a.offsetY + (b.offsetY - a.offsetY) * t,
+                    scale = a.scale + (b.scale - a.scale) * t,
+                    rotationDegrees = a.rotationDegrees + (b.rotationDegrees - a.rotationDegrees) * t,
+                    opacity = a.opacity + (b.opacity - a.opacity) * t,
+                )
+            }
+        }
+        return EvaluatedTransform(
+            overlay.offsetX,
+            overlay.offsetY,
+            overlay.scale,
+            overlay.rotationDegrees,
+            overlay.opacity,
+        )
     }
 
     /** Updates a single clip using [transform]. */
