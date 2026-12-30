@@ -150,4 +150,49 @@ class TimelineOperationsTest {
         assertEquals(0L, step3.nextPositionMs)
         assertTrue(step3.reachedEnd)
     }
+
+    @Test
+    fun moveAndResizeOverlay_updatesStartAndDurationWithinBounds() {
+        val textOverlay = OverlayItem.Text(
+            id = "ov1",
+            text = "Title",
+            startMs = 1_000L,
+            durationMs = 2_000L,
+        )
+        val withOv = TimelineOperations.addOverlay(baseProject(), textOverlay)
+        val moved = TimelineOperations.moveOverlay(withOv, "ov1", deltaMs = 500L)
+        assertEquals(1_500L, moved.overlays.first().startMs)
+        assertEquals(2_000L, moved.overlays.first().durationMs)
+
+        val lengthened = TimelineOperations.resizeOverlay(
+            moved,
+            overlayId = "ov1",
+            deltaStartMs = -500L,
+            deltaEndMs = 1_000L,
+        )
+        assertEquals(1_000L, lengthened.overlays.first().startMs)
+        assertEquals(3_500L, lengthened.overlays.first().durationMs)
+
+        val shortened = TimelineOperations.resizeOverlay(
+            lengthened,
+            overlayId = "ov1",
+            deltaStartMs = 0L,
+            deltaEndMs = -10_000L,
+        )
+        assertEquals(100L, shortened.overlays.first().durationMs)
+    }
+
+    @Test
+    fun captionSegmenter_splitsTranscriptAcrossWindow() {
+        val segments = uk.heatherherbert.outofshot.media.CaptionSegmenter.splitIntoSegments(
+            transcript = "one two three four five six seven eight nine ten",
+            windowStartMs = 0L,
+            windowDurationMs = 6_000L,
+        )
+        assertEquals(2, segments.size)
+        assertEquals("one two three four five six seven", segments[0].text)
+        assertEquals("eight nine ten", segments[1].text)
+        assertEquals(0L, segments[0].startMs)
+        assertEquals(3_000L, segments[1].startMs)
+    }
 }
