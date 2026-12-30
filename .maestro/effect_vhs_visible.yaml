@@ -6,5 +6,5 @@ appId: uk.heatherherbert.outofshot
 - tapOn: "Effect"
 - tapOn: "Glitch"
 - tapOn: "VHS"
-- back
+- assertNotVisible: "Basic"
 - assertVisible: "VHS"

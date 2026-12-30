@@ -154,17 +154,17 @@ fun EditorToolSheetHost(
                 EditorToolSheet.STICKER -> StickerSheet(viewModel, onDismiss)
                 EditorToolSheet.TEXT -> TextSheet(viewModel, onDismiss)
                 EditorToolSheet.DOODLE -> DoodleSheet(viewModel, onDismiss)
-                EditorToolSheet.EFFECT -> EffectSheet(viewModel)
+                EditorToolSheet.EFFECT -> EffectSheet(viewModel, onDismiss)
                 EditorToolSheet.FILTER -> FilterSheet(uiState, viewModel)
                 EditorToolSheet.ADJUST -> AdjustSheet(uiState, viewModel)
                 EditorToolSheet.SPEED -> SpeedSheet(uiState, viewModel)
                 EditorToolSheet.VOLUME -> VolumeSheet(uiState, viewModel)
                 EditorToolSheet.CROP -> CropSheet(uiState, viewModel)
-                EditorToolSheet.TRANSITION -> TransitionSheet(uiState, viewModel)
+                EditorToolSheet.TRANSITION -> TransitionSheet(uiState, viewModel, onDismiss)
                 EditorToolSheet.CAPTIONS -> CaptionsSheet(uiState, viewModel, onDismiss)
                 EditorToolSheet.CHROMA_KEY -> ChromaKeySheet(uiState, viewModel)
                 EditorToolSheet.PIP_TRANSFORM -> PipTransformSheet(uiState, viewModel)
-                EditorToolSheet.ANIMATION -> AnimationSheet(viewModel)
+                EditorToolSheet.ANIMATION -> AnimationSheet(viewModel, onDismiss)
                 EditorToolSheet.EXPORT -> ExportSheet(uiState, exportState, viewModel, onDismiss)
             }
         }
@@ -624,7 +624,7 @@ private fun DoodleSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
 
 @UnstableApi
 @Composable
-private fun EffectSheet(viewModel: EditorViewModel) {
+private fun EffectSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
     var selectedCategory by remember { mutableIntStateOf(0) }
     val categories = EffectCategory.entries
     val activeCategory = categories[selectedCategory]
@@ -652,7 +652,10 @@ private fun EffectSheet(viewModel: EditorViewModel) {
             ToolChip(
                 label = effect.label,
                 selected = false,
-                onClick = { viewModel.addEffect(effect) },
+                onClick = {
+                    viewModel.addEffect(effect)
+                    onDismiss()
+                },
                 icon = EditorIcons.Sticker,
             )
         }
@@ -775,7 +778,11 @@ private fun CropSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
 
 @UnstableApi
 @Composable
-private fun TransitionSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
+private fun TransitionSheet(
+    uiState: EditorUiState,
+    viewModel: EditorViewModel,
+    onDismiss: () -> Unit,
+) {
     val clip = uiState.project.videoClips.firstOrNull { it.id == uiState.selectedClipId }
     SheetTitle(stringResource(R.string.tool_transition))
     Row(
@@ -786,7 +793,10 @@ private fun TransitionSheet(uiState: EditorUiState, viewModel: EditorViewModel) 
             ToolChip(
                 label = transition.label,
                 selected = clip?.transitionAfter == transition,
-                onClick = { viewModel.updateSelectedClipTransition(transition) },
+                onClick = {
+                    viewModel.updateSelectedClipTransition(transition)
+                    onDismiss()
+                },
                 icon = EditorIcons.Transition,
             )
         }
@@ -963,7 +973,7 @@ private fun ChromaKeySheet(uiState: EditorUiState, viewModel: EditorViewModel) {
 
 @UnstableApi
 @Composable
-private fun AnimationSheet(viewModel: EditorViewModel) {
+private fun AnimationSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
     SheetTitle(stringResource(R.string.tool_animation))
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -973,7 +983,10 @@ private fun AnimationSheet(viewModel: EditorViewModel) {
             ToolChip(
                 label = anim.label,
                 selected = false,
-                onClick = { viewModel.updateSelectedOverlayAnimation(anim) },
+                onClick = {
+                    viewModel.updateSelectedOverlayAnimation(anim)
+                    onDismiss()
+                },
                 icon = EditorIcons.Animation,
             )
         }
