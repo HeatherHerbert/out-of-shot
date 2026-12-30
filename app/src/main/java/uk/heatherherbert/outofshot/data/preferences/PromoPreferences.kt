@@ -14,8 +14,9 @@ import kotlinx.coroutines.withContext
 /** Number of fresh app launches required before offering the one-time Teleprompter pop-up. */
 const val TELEPROMPTER_PROMO_LAUNCH_THRESHOLD = 5
 
-/** Public URL for the free, offline Teleprompter companion app. */
-const val TELEPROMPTER_REPO_URL = "https://github.com/Heather-Herbert/Teleprompter"
+/** Public Play Store URL for the free, offline Teleprompter companion app. */
+const val TELEPROMPTER_REPO_URL =
+    "https://play.google.com/store/apps/details?id=uk.heatherherbert.teleprompter"
 
 /** Pure decision helper for the one-time Teleprompter recommendation pop-up. */
 object PromoPolicy {
