@@ -79,6 +79,12 @@ object CompositionBuilder {
             )
         }
 
-        return Composition.Builder(sequences).build()
+        val compositionEffects = Effects(
+            emptyList<AudioProcessor>(),
+            EffectsPipeline.buildCompositionExportEffects(state),
+        )
+        return Composition.Builder(sequences)
+            .setEffects(compositionEffects)
+            .build()
     }
 }

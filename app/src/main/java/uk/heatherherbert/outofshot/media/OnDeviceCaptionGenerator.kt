@@ -89,7 +89,10 @@ class OnDeviceCaptionGenerator @Inject constructor(
     private val ioDispatcher: CoroutineDispatcher,
 ) {
     /** Transcribes audio from the project's video clips locally into timed [CaptionSegment]s. */
-    suspend fun generateForProject(project: ProjectState): AutoCaptionResult {
+    suspend fun generateForProject(
+        project: ProjectState,
+        languageTag: String? = null,
+    ): AutoCaptionResult {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return AutoCaptionResult.Unavailable(
                 "On-device audio-file transcription requires Android 13 or newer. " +
@@ -123,6 +126,7 @@ class OnDeviceCaptionGenerator @Inject constructor(
             pcmBytes = decodedPcm.pcmBytes,
             sampleRateHz = decodedPcm.sampleRateHz,
             channelCount = decodedPcm.channelCount,
+            languageTag = languageTag,
         )
 
         return if (recognizedChunks.isEmpty()) {
@@ -263,6 +267,7 @@ class OnDeviceCaptionGenerator @Inject constructor(
         pcmBytes: ByteArray,
         sampleRateHz: Int,
         channelCount: Int,
+        languageTag: String? = null,
     ): List<String> = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { cont ->
             val pipe = try {
@@ -336,7 +341,10 @@ class OnDeviceCaptionGenerator @Inject constructor(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
                 )
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE,
+                    languageTag?.takeIf { it.isNotBlank() } ?: Locale.getDefault().toLanguageTag(),
+                )
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, readFd)
                 putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, channelCount)
