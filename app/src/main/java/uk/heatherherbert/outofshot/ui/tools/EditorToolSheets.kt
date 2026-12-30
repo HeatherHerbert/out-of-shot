@@ -3,6 +3,7 @@ package uk.heatherherbert.outofshot.ui.tools
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,6 +42,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -84,6 +86,8 @@ import uk.heatherherbert.outofshot.domain.model.NormalizedPoint
 import uk.heatherherbert.outofshot.domain.model.OverlayAnimation
 import uk.heatherherbert.outofshot.domain.model.OverlayFont
 import uk.heatherherbert.outofshot.domain.model.OverlayItem
+import uk.heatherherbert.outofshot.domain.model.PipBlendMode
+import uk.heatherherbert.outofshot.domain.model.PipMaskShape
 import uk.heatherherbert.outofshot.domain.model.SpeedCurvePreset
 import uk.heatherherbert.outofshot.domain.model.TransitionType
 import uk.heatherherbert.outofshot.domain.model.VideoEffectType
@@ -343,32 +347,68 @@ private fun AudioSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
             icon = EditorIcons.Volume,
         )
     }
-    if (uiState.deviceAudioItems.isEmpty()) {
-        Text(
-            text = stringResource(R.string.audio_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = PolyculeColors.MutedOnDark,
+    var audioTab by remember { mutableIntStateOf(0) }
+    var searchQuery by remember { mutableStateOf("") }
+    var previewingUri by remember { mutableStateOf<String?>(null) }
+    val previewPlayer = remember { MediaPlayer() }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { previewPlayer.release() }
+        }
+    }
+
+    fun togglePreview(uriString: String) {
+        if (previewingUri == uriString) {
+            runCatching { previewPlayer.stop() }
+            previewingUri = null
+        } else {
+            runCatching {
+                previewPlayer.reset()
+                previewPlayer.setDataSource(context, uriString.toUri())
+                previewPlayer.prepare()
+                previewPlayer.start()
+                previewPlayer.setOnCompletionListener { previewingUri = null }
+                previewingUri = uriString
+            }
+        }
+    }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ToolChip(
+            label = stringResource(R.string.audio_tab_music),
+            selected = audioTab == 0,
+            onClick = { audioTab = 0 },
+            icon = EditorIcons.Audio,
         )
-    } else {
-        uiState.deviceAudioItems.take(12).forEach { track ->
+        ToolChip(
+            label = stringResource(R.string.audio_tab_sfx),
+            selected = audioTab == 1,
+            onClick = { audioTab = 1 },
+            icon = EditorIcons.Effect,
+        )
+    }
+
+    if (audioTab == 1) {
+        viewModel.bundledSfxPresets.forEach { sfx ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(PolyculeColors.WarmDarkSurface)
-                    .clickable { viewModel.addAudioClip(track) }
+                    .clickable { viewModel.addBundledSfx(sfx) }
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = track.title,
+                        text = sfx.title,
                         style = MaterialTheme.typography.bodyLarge,
                         color = PolyculeColors.White,
                     )
                     Text(
-                        text = TimecodeFormatter.formatShort(track.durationMs),
+                        text = TimecodeFormatter.formatWithTenths(sfx.durationMs),
                         style = MaterialTheme.typography.labelSmall,
                         color = PolyculeColors.MutedOnDark,
                     )
@@ -380,13 +420,121 @@ private fun AudioSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
                 )
             }
         }
+    } else {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            singleLine = true,
+            label = { Text(stringResource(R.string.audio_search_hint)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        val filteredAudio = remember(uiState.deviceAudioItems, searchQuery) {
+            if (searchQuery.isBlank()) {
+                uiState.deviceAudioItems
+            } else {
+                uiState.deviceAudioItems.filter {
+                    it.title.contains(searchQuery, ignoreCase = true)
+                }
+            }
+        }
+        if (filteredAudio.isEmpty()) {
+            Text(
+                text = stringResource(R.string.audio_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = PolyculeColors.MutedOnDark,
+            )
+        } else {
+            filteredAudio.take(15).forEach { track ->
+                val isPreviewing = previewingUri == track.uriString
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(PolyculeColors.WarmDarkSurface)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { togglePreview(track.uriString) },
+                    ) {
+                        Text(
+                            text = track.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (isPreviewing) {
+                                PolyculeColors.TransBlue
+                            } else {
+                                PolyculeColors.White
+                            },
+                        )
+                        Text(
+                            text = "${TimecodeFormatter.formatShort(track.durationMs)} • " +
+                                if (isPreviewing) {
+                                    stringResource(R.string.audio_preview_stop)
+                                } else {
+                                    stringResource(R.string.audio_preview_play)
+                                },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PolyculeColors.MutedOnDark,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(PolyculeColors.TransPink)
+                            .clickable { viewModel.addAudioClip(track) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = "+",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = PolyculeColors.WarmDark,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 @UnstableApi
 @Composable
 private fun StickerSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val stickerImagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            viewModel.addStickerOverlay(
+                emojiOrLabel = uri.lastPathSegment ?: "Sticker",
+                imageUriString = uri.toString(),
+            )
+            onDismiss()
+        }
+    }
+
     SheetTitle(stringResource(R.string.tool_sticker))
+    OutlinedButton(
+        onClick = { stickerImagePicker.launch(arrayOf("image/*")) },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Icon(
+            imageVector = EditorIcons.Sticker,
+            contentDescription = null,
+            tint = PolyculeColors.TransPink,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(stringResource(R.string.sticker_import_image), color = PolyculeColors.TransPink)
+    }
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -491,6 +639,7 @@ private fun DoodleSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
     var brushWidth by remember { mutableFloatStateOf(6f) }
     var opacity by remember { mutableFloatStateOf(1f) }
     val strokes = remember { mutableStateListOf<DoodleStroke>() }
+    val undoneStrokes = remember { mutableStateListOf<DoodleStroke>() }
     val activePoints = remember { mutableStateListOf<NormalizedPoint>() }
 
     SheetTitle(stringResource(R.string.tool_doodle))
@@ -601,24 +750,52 @@ private fun DoodleSheet(viewModel: EditorViewModel, onDismiss: () -> Unit) {
     }
     SliderRow(stringResource(R.string.doodle_size), brushWidth, 2f..24f) { brushWidth = it }
     SliderRow(stringResource(R.string.doodle_opacity), opacity, 0.2f..1f) { opacity = it }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick = { strokes.clear() }, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.tool_clear), color = PolyculeColors.TransPink)
-        }
-        Button(
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(
             onClick = {
-                viewModel.addDoodleOverlay(strokes.toList())
-                onDismiss()
+                if (strokes.isNotEmpty()) {
+                    undoneStrokes.add(strokes.removeAt(strokes.lastIndex))
+                }
             },
             enabled = strokes.isNotEmpty(),
             modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = PolyculeColors.TransBlue,
-                contentColor = PolyculeColors.WarmDark,
-            ),
         ) {
-            Text(stringResource(R.string.tool_apply))
+            Text(stringResource(R.string.editor_undo_cd), color = PolyculeColors.White)
         }
+        OutlinedButton(
+            onClick = {
+                if (undoneStrokes.isNotEmpty()) {
+                    strokes.add(undoneStrokes.removeAt(undoneStrokes.lastIndex))
+                }
+            },
+            enabled = undoneStrokes.isNotEmpty(),
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(stringResource(R.string.editor_redo_cd), color = PolyculeColors.White)
+        }
+        OutlinedButton(
+            onClick = {
+                strokes.clear()
+                undoneStrokes.clear()
+            },
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(stringResource(R.string.tool_clear), color = PolyculeColors.TransPink)
+        }
+    }
+    Button(
+        onClick = {
+            viewModel.addDoodleOverlay(strokes.toList())
+            onDismiss()
+        },
+        enabled = strokes.isNotEmpty(),
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = PolyculeColors.TransBlue,
+            contentColor = PolyculeColors.WarmDark,
+        ),
+    ) {
+        Text(stringResource(R.string.tool_apply))
     }
 }
 
@@ -705,6 +882,9 @@ private fun AdjustSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
     SliderRow(stringResource(R.string.adjust_saturation), adj.saturation, -1f..1f) {
         viewModel.updateGlobalAdjustments(adj.copy(saturation = it))
     }
+    SliderRow(stringResource(R.string.adjust_hue), adj.hue, -1f..1f) {
+        viewModel.updateGlobalAdjustments(adj.copy(hue = it))
+    }
     SliderRow(stringResource(R.string.adjust_fade), adj.fade, 0f..1f) {
         viewModel.updateGlobalAdjustments(adj.copy(fade = it))
     }
@@ -713,6 +893,15 @@ private fun AdjustSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
     }
     SliderRow(stringResource(R.string.adjust_shadows), adj.shadows, -1f..1f) {
         viewModel.updateGlobalAdjustments(adj.copy(shadows = it))
+    }
+    SliderRow(stringResource(R.string.adjust_curve_shadows), adj.curveShadows, -1f..1f) {
+        viewModel.updateGlobalAdjustments(adj.copy(curveShadows = it))
+    }
+    SliderRow(stringResource(R.string.adjust_curve_midtones), adj.curveMidtones, -1f..1f) {
+        viewModel.updateGlobalAdjustments(adj.copy(curveMidtones = it))
+    }
+    SliderRow(stringResource(R.string.adjust_curve_highlights), adj.curveHighlights, -1f..1f) {
+        viewModel.updateGlobalAdjustments(adj.copy(curveHighlights = it))
     }
     SliderRow(stringResource(R.string.adjust_vignette), adj.vignette, 0f..1f) {
         viewModel.updateGlobalAdjustments(adj.copy(vignette = it))
@@ -764,6 +953,16 @@ private fun VolumeSheet(uiState: EditorUiState, viewModel: EditorViewModel) {
     SliderRow("Clip Volume", clip?.volume ?: 1f, 0f..2f) {
         viewModel.updateSelectedClipVolume(it)
     }
+    SliderRow(
+        stringResource(R.string.tool_fade_in),
+        (clip?.fadeInMs ?: 0L) / 1_000f,
+        0f..5f,
+    ) { viewModel.updateSelectedClipFade(fadeInMs = (it * 1_000f).toLong()) }
+    SliderRow(
+        stringResource(R.string.tool_fade_out),
+        (clip?.fadeOutMs ?: 0L) / 1_000f,
+        0f..5f,
+    ) { viewModel.updateSelectedClipFade(fadeOutMs = (it * 1_000f).toLong()) }
 }
 
 @UnstableApi
@@ -812,6 +1011,17 @@ private fun CaptionsSheet(
 ) {
     var captionText by remember { mutableStateOf("") }
     var template by remember { mutableStateOf(CaptionTemplate.TRANS_BLUE_PILL) }
+    var selectedLanguage by remember { mutableStateOf<String?>(null) }
+    val languageOptions = remember {
+        listOf(
+            null to "Auto",
+            "en-GB" to "English (UK)",
+            "en-US" to "English (US)",
+            "fr-FR" to "Français",
+            "de-DE" to "Deutsch",
+            "es-ES" to "Español",
+        )
+    }
 
     SheetTitle(stringResource(R.string.captions_title))
     Text(
@@ -819,6 +1029,20 @@ private fun CaptionsSheet(
         style = MaterialTheme.typography.bodyMedium,
         color = PolyculeColors.TransPink,
     )
+    Text(stringResource(R.string.captions_language), color = PolyculeColors.MutedOnDark)
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        languageOptions.forEach { (tag, label) ->
+            ToolChip(
+                label = label,
+                selected = selectedLanguage == tag,
+                onClick = { selectedLanguage = tag },
+                icon = EditorIcons.Captions,
+            )
+        }
+    }
     Text(stringResource(R.string.captions_style), color = PolyculeColors.MutedOnDark)
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -834,7 +1058,7 @@ private fun CaptionsSheet(
         }
     }
     Button(
-        onClick = { viewModel.generateAutoCaptions(template) },
+        onClick = { viewModel.generateAutoCaptions(template, selectedLanguage) },
         enabled = !uiState.isGeneratingCaptions,
         modifier = Modifier.fillMaxWidth(),
         colors = ButtonDefaults.buttonColors(
@@ -925,6 +1149,34 @@ private fun PipTransformSheet(uiState: EditorUiState, viewModel: EditorViewModel
     }
     SliderRow(stringResource(R.string.text_opacity), pip.opacity, 0.1f..1.0f) {
         viewModel.updateSelectedPipGeometry(opacity = it)
+    }
+    Text(stringResource(R.string.pip_mask_shape), color = PolyculeColors.MutedOnDark)
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PipMaskShape.entries.forEach { shape ->
+            ToolChip(
+                label = shape.label,
+                selected = pip.maskShape == shape,
+                onClick = { viewModel.updateSelectedPipMaskAndBlend(maskShape = shape) },
+                icon = EditorIcons.Crop,
+            )
+        }
+    }
+    Text(stringResource(R.string.pip_blend_mode), color = PolyculeColors.MutedOnDark)
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PipBlendMode.entries.forEach { mode ->
+            ToolChip(
+                label = mode.label,
+                selected = pip.blendMode == mode,
+                onClick = { viewModel.updateSelectedPipMaskAndBlend(blendMode = mode) },
+                icon = EditorIcons.Filter,
+            )
+        }
     }
     OutlinedButton(
         onClick = {

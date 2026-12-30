@@ -86,6 +86,7 @@ private fun OutOfShotApp() {
             MediaPickerScreen(
                 uiState = pickerState,
                 onFilterChange = pickerViewModel::loadMedia,
+                onAlbumChange = pickerViewModel::selectAlbum,
                 onToggleItem = pickerViewModel::toggleSelection,
                 onConfirm = { items ->
                     editorViewModel.startNewProject(items)
@@ -110,6 +111,7 @@ private fun OutOfShotApp() {
             MediaPickerScreen(
                 uiState = pickerState,
                 onFilterChange = pickerViewModel::loadMedia,
+                onAlbumChange = pickerViewModel::selectAlbum,
                 onToggleItem = pickerViewModel::toggleSelection,
                 onConfirm = { items ->
                     editorViewModel.appendClips(items)

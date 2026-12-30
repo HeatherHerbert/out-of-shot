@@ -273,4 +273,58 @@ class TimelineOperationsTest {
         val t2Z = state.overlays.first { it.id == "t2" }.zIndex
         assertTrue(t1Z > t2Z)
     }
+
+    @Test
+    fun evaluateOverlayTransformAt_interpolatesBetweenKeyframes() {
+        val overlay = OverlayItem.Text(
+            id = "k1",
+            text = "Animated",
+            startMs = 1_000L,
+            durationMs = 4_000L,
+            keyframes = listOf(
+                uk.heatherherbert.outofshot.domain.model.Keyframe(
+                    timeOffsetMs = 0L,
+                    offsetX = 0f,
+                    offsetY = 0f,
+                    scale = 1f,
+                    rotationDegrees = 0f,
+                    opacity = 0.2f,
+                ),
+                uk.heatherherbert.outofshot.domain.model.Keyframe(
+                    timeOffsetMs = 2_000L,
+                    offsetX = 0.4f,
+                    offsetY = -0.2f,
+                    scale = 2f,
+                    rotationDegrees = 90f,
+                    opacity = 1.0f,
+                ),
+            ),
+        )
+        val mid = TimelineOperations.evaluateOverlayTransformAt(overlay, playheadMs = 2_000L)
+        assertEquals(0.2f, mid.offsetX, 0.001f)
+        assertEquals(-0.1f, mid.offsetY, 0.001f)
+        assertEquals(1.5f, mid.scale, 0.001f)
+        assertEquals(45f, mid.rotationDegrees, 0.001f)
+        assertEquals(0.6f, mid.opacity, 0.001f)
+    }
+
+    @Test
+    fun replaceVideoClipMedia_clearsMissingFlagAndUpdatesClip() {
+        val missingProject = TimelineOperations.updateVideoClip(baseProject(), "c1") {
+            it.copy(isMissing = true)
+        }
+        val replaced = TimelineOperations.replaceVideoClipMedia(
+            state = missingProject,
+            clipId = "c1",
+            newUriString = "content://video/new",
+            newDisplayName = "new.mp4",
+            newKind = MediaKind.VIDEO,
+            newDurationMs = 7_500L,
+        )
+        val clip = replaced.videoClips.first()
+        assertFalse(clip.isMissing)
+        assertEquals("content://video/new", clip.uriString)
+        assertEquals("new.mp4", clip.displayName)
+        assertEquals(7_500L, clip.effectiveDurationMs)
+    }
 }

@@ -212,6 +212,24 @@ data class ChromaKeyConfig(
     val smoothness: Float = 0.15f,
 )
 
+/** Clipping mask shape applied to a PIP overlay. */
+@Serializable
+enum class PipMaskShape(val label: String) {
+    NONE("Rect"),
+    ROUNDED("Rounded"),
+    CIRCLE("Circle"),
+    PILL("Pill"),
+}
+
+/** Blend mode applied when compositing a PIP overlay over the main track. */
+@Serializable
+enum class PipBlendMode(val label: String) {
+    NORMAL("Normal"),
+    SCREEN("Screen"),
+    MULTIPLY("Multiply"),
+    OVERLAY("Overlay"),
+}
+
 /** A single freehand stroke drawn in Doodle mode using normalized (0..1) coordinates. */
 @Serializable
 data class DoodleStroke(
@@ -316,6 +334,8 @@ sealed interface OverlayItem {
         val kind: MediaKind,
         val volume: Float = 1.0f,
         val chromaKey: ChromaKeyConfig = ChromaKeyConfig(),
+        val maskShape: PipMaskShape = PipMaskShape.ROUNDED,
+        val blendMode: PipBlendMode = PipBlendMode.NORMAL,
         val scaleX: Float = 1.0f,
         val scaleY: Float = 1.0f,
         val skewX: Float = 0f,
@@ -423,11 +443,15 @@ data class ColorAdjustments(
     val warmth: Float = 0f,
     val tint: Float = 0f,
     val saturation: Float = 0f,
+    val hue: Float = 0f,
     val fade: Float = 0f,
     val highlights: Float = 0f,
     val shadows: Float = 0f,
     val vignette: Float = 0f,
     val sharpen: Float = 0f,
+    val curveShadows: Float = 0f,
+    val curveMidtones: Float = 0f,
+    val curveHighlights: Float = 0f,
 ) {
     /** True when all adjustment sliders remain at their neutral default values. */
     val isNeutral: Boolean
@@ -436,11 +460,15 @@ data class ColorAdjustments(
             warmth == 0f &&
             tint == 0f &&
             saturation == 0f &&
+            hue == 0f &&
             fade == 0f &&
             highlights == 0f &&
             shadows == 0f &&
             vignette == 0f &&
-            sharpen == 0f
+            sharpen == 0f &&
+            curveShadows == 0f &&
+            curveMidtones == 0f &&
+            curveHighlights == 0f
 }
 
 /** User-selected MP4 export parameters. */

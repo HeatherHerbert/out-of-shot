@@ -149,6 +149,22 @@
     <string name="pip_skew_y">Skew Vertical</string>
     <string name="pip_rotation">Rotation</string>
     <string name="pip_select_hint">Select a PIP image on the preview or timeline first.</string>
+    <string name="pip_mask_shape">Mask shape</string>
+    <string name="pip_blend_mode">Blend mode</string>
+
+    <string name="sticker_import_image">Import Image / GIF</string>
+    <string name="audio_search_hint">Search music…</string>
+    <string name="audio_preview_play">Preview</string>
+    <string name="audio_preview_stop">Stop</string>
+    <string name="adjust_hue">Hue (HSL)</string>
+    <string name="adjust_curve_shadows">Curve Shadows</string>
+    <string name="adjust_curve_midtones">Curve Midtones</string>
+    <string name="adjust_curve_highlights">Curve Highlights</string>
+    <string name="clip_move_left">Move L</string>
+    <string name="clip_move_right">Move R</string>
+    <string name="clip_replace">Replace</string>
+    <string name="timeline_zoom_out">Zoom -</string>
+    <string name="timeline_zoom_in">Zoom +</string>
 
     <string name="export_title">Export Video</string>
     <string name="export_resolution">Resolution</string>
