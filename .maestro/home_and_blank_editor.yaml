@@ -1,0 +1,18 @@
+appId: uk.heatherherbert.outofshot
+---
+- launchApp
+- assertVisible: "Out of Shot"
+- assertVisible: "New Project"
+- tapOn: "New Project"
+- assertVisible: "Select media"
+- tapOn: "Blank"
+- assertVisible: "Export"
+- tapOn: "Canvas"
+- assertVisible: "Aspect Ratio"
+- tapOn: "16:9"
+- back
+- tapOn: "Text"
+- inputText: "Hello Out of Shot"
+- tapOn: "Add text"
+- tapOn: "Export"
+- assertVisible: "No watermark — ever"
