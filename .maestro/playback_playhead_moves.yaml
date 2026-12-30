@@ -1,0 +1,11 @@
+appId: uk.heatherherbert.outofshot
+---
+- launchApp
+- tapOn: "New Project"
+- tapOn: "Blank"
+- assertVisible: "0:00.0"
+- tapOn:
+    id: "Play"
+- waitForAnimationToEnd:
+    timeout: 600
+- assertNotVisible: "0:00.0"

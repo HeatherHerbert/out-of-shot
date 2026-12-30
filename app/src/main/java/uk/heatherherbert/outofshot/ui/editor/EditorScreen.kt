@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,12 +28,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
@@ -43,8 +46,12 @@ import uk.heatherherbert.outofshot.data.media.DeviceMediaItem
 import uk.heatherherbert.outofshot.domain.model.DEFAULT_STILL_DURATION_MS
 import uk.heatherherbert.outofshot.domain.model.MediaKind
 import uk.heatherherbert.outofshot.media.ExportUiState
+import uk.heatherherbert.outofshot.ui.icons.EditorIcons
 import uk.heatherherbert.outofshot.ui.theme.PolyculeColors
 import uk.heatherherbert.outofshot.ui.tools.EditorToolSheetHost
+import uk.heatherherbert.outofshot.util.TimecodeFormatter
+
+private const val PLAYBACK_TICK_MS = 50L
 
 /**
  * Main portrait video editor screen mirroring InShot's layout with The Polycule palette.
@@ -77,19 +84,11 @@ fun EditorScreen(
         }
     }
 
-    // Advance playhead smoothly while playing.
-    LaunchedEffect(uiState.isPlaying, uiState.totalDurationMs) {
-        if (uiState.isPlaying) {
-            while (uiState.isPlaying) {
-                delay(50L)
-                val next = uiState.playheadMs + 50L
-                if (next >= uiState.totalDurationMs) {
-                    viewModel.seekTo(0L)
-                    viewModel.setPlaying(false)
-                } else {
-                    viewModel.seekTo(next)
-                }
-            }
+    // Advance playhead atomically inside the ViewModel so playback never gets stuck on stale state.
+    LaunchedEffect(uiState.isPlaying) {
+        while (uiState.isPlaying) {
+            delay(PLAYBACK_TICK_MS)
+            viewModel.advancePlayhead(PLAYBACK_TICK_MS)
         }
     }
 
@@ -158,27 +157,61 @@ fun EditorScreen(
                 onSelectOverlay = viewModel::selectOverlay,
                 onTransformOverlay = viewModel::updateOverlayTransform,
                 modifier = Modifier
-                    .weight(if (uiState.isFullscreenPreview) 1f else 0.56f)
+                    .weight(if (uiState.isFullscreenPreview) 1f else 0.52f)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
             )
 
-            // Playback Control Strip.
+            // Live playback position scrubber synced with the player and timeline.
+            val totalDurationMs = uiState.totalDurationMs.coerceAtLeast(1L)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = TimecodeFormatter.formatWithTenths(uiState.playheadMs),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PolyculeColors.TransBlue,
+                )
+                Slider(
+                    value = uiState.playheadMs.toFloat().coerceIn(0f, totalDurationMs.toFloat()),
+                    onValueChange = { viewModel.seekTo(it.toLong()) },
+                    valueRange = 0f..totalDurationMs.toFloat(),
+                    modifier = Modifier.weight(1f),
+                    colors = SliderDefaults.colors(
+                        thumbColor = PolyculeColors.TransBlue,
+                        activeTrackColor = PolyculeColors.TransBlue,
+                        inactiveTrackColor = PolyculeColors.WarmDarkSurface,
+                    ),
+                )
+                Text(
+                    text = TimecodeFormatter.formatWithTenths(totalDurationMs),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PolyculeColors.MutedOnDark,
+                )
+            }
+
+            // Playback Control Strip with icons.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StripActionText(
-                        label = "Undo",
+                    StripIconAction(
+                        icon = EditorIcons.Undo,
+                        contentDescription = stringResource(R.string.editor_undo_cd),
                         enabled = uiState.canUndo,
                         onClick = viewModel::undo,
                     )
-                    StripActionText(
-                        label = "Redo",
+                    StripIconAction(
+                        icon = EditorIcons.Redo,
+                        contentDescription = stringResource(R.string.editor_redo_cd),
                         enabled = uiState.canRedo,
                         onClick = viewModel::redo,
                     )
@@ -191,28 +224,37 @@ fun EditorScreen(
                         .clickable { viewModel.togglePlayback() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (uiState.isPlaying) {
-                        Text(
-                            text = "II",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = PolyculeColors.TransBlue,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = stringResource(R.string.editor_play_cd),
-                            tint = PolyculeColors.White,
-                        )
-                    }
+                    Icon(
+                        imageVector = if (uiState.isPlaying) {
+                            EditorIcons.Pause
+                        } else {
+                            Icons.Default.PlayArrow
+                        },
+                        contentDescription = stringResource(
+                            if (uiState.isPlaying) {
+                                R.string.editor_pause_cd
+                            } else {
+                                R.string.editor_play_cd
+                            },
+                        ),
+                        tint = if (uiState.isPlaying) {
+                            PolyculeColors.TransBlue
+                        } else {
+                            PolyculeColors.White
+                        },
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StripActionText(
-                        label = "Key",
+                    StripIconAction(
+                        icon = EditorIcons.Keyframe,
+                        contentDescription = stringResource(R.string.editor_keyframe_cd),
                         enabled = uiState.selectedOverlayId != null,
                         onClick = viewModel::toggleKeyframeAtPlayhead,
                     )
-                    StripActionText(
-                        label = if (uiState.isFullscreenPreview) "Exit" else "Full",
+                    StripIconAction(
+                        icon = EditorIcons.Fullscreen,
+                        contentDescription = stringResource(R.string.editor_fullscreen_cd),
                         enabled = true,
                         onClick = viewModel::toggleFullscreenPreview,
                     )
@@ -220,85 +262,103 @@ fun EditorScreen(
             }
 
             if (!uiState.isFullscreenPreview) {
-                // Main Horizontal Toolbar (mirrors InShot).
+                // Main Horizontal Toolbar with icons + labels (mirrors InShot).
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(PolyculeColors.WarmDark)
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ToolbarButton(stringResource(R.string.tool_canvas)) {
+                    ToolbarButton(EditorIcons.Canvas, stringResource(R.string.tool_canvas)) {
                         viewModel.openSheet(EditorToolSheet.CANVAS)
                     }
-                    ToolbarButton(stringResource(R.string.tool_audio)) {
+                    ToolbarButton(EditorIcons.Audio, stringResource(R.string.tool_audio)) {
                         viewModel.openSheet(EditorToolSheet.AUDIO)
                     }
-                    ToolbarButton(stringResource(R.string.tool_sticker)) {
+                    ToolbarButton(EditorIcons.Sticker, stringResource(R.string.tool_sticker)) {
                         viewModel.openSheet(EditorToolSheet.STICKER)
                     }
-                    ToolbarButton(stringResource(R.string.tool_text)) {
+                    ToolbarButton(EditorIcons.Text, stringResource(R.string.tool_text)) {
                         viewModel.openSheet(EditorToolSheet.TEXT)
                     }
-                    ToolbarButton(stringResource(R.string.tool_captions)) {
+                    ToolbarButton(EditorIcons.Captions, stringResource(R.string.tool_captions)) {
                         viewModel.openSheet(EditorToolSheet.CAPTIONS)
                     }
-                    ToolbarButton(stringResource(R.string.tool_doodle)) {
+                    ToolbarButton(EditorIcons.Doodle, stringResource(R.string.tool_doodle)) {
                         viewModel.openSheet(EditorToolSheet.DOODLE)
                     }
-                    ToolbarButton(stringResource(R.string.tool_effect)) {
+                    ToolbarButton(EditorIcons.Effect, stringResource(R.string.tool_effect)) {
                         viewModel.openSheet(EditorToolSheet.EFFECT)
                     }
-                    ToolbarButton(stringResource(R.string.tool_filter)) {
+                    ToolbarButton(EditorIcons.Filter, stringResource(R.string.tool_filter)) {
                         viewModel.openSheet(EditorToolSheet.FILTER)
                     }
-                    ToolbarButton(stringResource(R.string.tool_adjust)) {
+                    ToolbarButton(EditorIcons.Adjust, stringResource(R.string.tool_adjust)) {
                         viewModel.openSheet(EditorToolSheet.ADJUST)
                     }
-                    ToolbarButton(stringResource(R.string.tool_pip)) {
+                    ToolbarButton(EditorIcons.Pip, stringResource(R.string.tool_pip)) {
                         pipPicker.launch(arrayOf("video/*", "image/*"))
                     }
-                    ToolbarButton(stringResource(R.string.tool_split)) {
+                    ToolbarButton(EditorIcons.Split, stringResource(R.string.tool_split)) {
                         viewModel.splitAtPlayhead()
                     }
-                    ToolbarButton(stringResource(R.string.tool_delete)) {
+                    ToolbarButton(EditorIcons.Delete, stringResource(R.string.tool_delete)) {
                         viewModel.deleteSelected()
                     }
-                    ToolbarButton(stringResource(R.string.tool_volume)) {
+                    ToolbarButton(EditorIcons.Volume, stringResource(R.string.tool_volume)) {
                         viewModel.openSheet(EditorToolSheet.VOLUME)
                     }
-                    ToolbarButton(stringResource(R.string.tool_speed)) {
+                    ToolbarButton(EditorIcons.Speed, stringResource(R.string.tool_speed)) {
                         viewModel.openSheet(EditorToolSheet.SPEED)
                     }
-                    ToolbarButton(stringResource(R.string.tool_crop)) {
+                    ToolbarButton(EditorIcons.Crop, stringResource(R.string.tool_crop)) {
                         viewModel.openSheet(EditorToolSheet.CROP)
                     }
-                    ToolbarButton(stringResource(R.string.tool_rotate)) {
+                    ToolbarButton(EditorIcons.Rotate, stringResource(R.string.tool_rotate)) {
                         viewModel.rotateSelectedClip()
                     }
-                    ToolbarButton(stringResource(R.string.tool_flip)) {
+                    ToolbarButton(EditorIcons.Flip, stringResource(R.string.tool_flip)) {
                         viewModel.flipSelectedClipHorizontal()
                     }
-                    ToolbarButton(stringResource(R.string.tool_reverse)) {
+                    ToolbarButton(EditorIcons.Reverse, stringResource(R.string.tool_reverse)) {
                         viewModel.toggleSelectedClipReverse()
                     }
-                    ToolbarButton(stringResource(R.string.tool_transition)) {
+                    ToolbarButton(
+                        EditorIcons.Transition,
+                        stringResource(R.string.tool_transition),
+                    ) {
                         viewModel.openSheet(EditorToolSheet.TRANSITION)
                     }
-                    ToolbarButton(stringResource(R.string.tool_animation)) {
+                    ToolbarButton(
+                        EditorIcons.Animation,
+                        stringResource(R.string.tool_animation),
+                    ) {
                         viewModel.openSheet(EditorToolSheet.ANIMATION)
                     }
-                    ToolbarButton(stringResource(R.string.tool_duplicate)) {
+                    ToolbarButton(
+                        EditorIcons.Duplicate,
+                        stringResource(R.string.tool_duplicate),
+                    ) {
                         viewModel.duplicateSelectedClip()
                     }
-                    ToolbarButton(stringResource(R.string.tool_chroma_key)) {
+                    ToolbarButton(
+                        EditorIcons.ChromaKey,
+                        stringResource(R.string.tool_chroma_key),
+                    ) {
                         viewModel.openSheet(EditorToolSheet.CHROMA_KEY)
                     }
-                    ToolbarButton(stringResource(R.string.tool_layer_front)) {
+                    ToolbarButton(
+                        EditorIcons.LayerFront,
+                        stringResource(R.string.tool_layer_front),
+                    ) {
                         viewModel.bringSelectedOverlayToFront()
                     }
-                    ToolbarButton(stringResource(R.string.tool_layer_back)) {
+                    ToolbarButton(
+                        EditorIcons.LayerBack,
+                        stringResource(R.string.tool_layer_back),
+                    ) {
                         viewModel.sendSelectedOverlayToBack()
                     }
                 }
@@ -307,6 +367,7 @@ fun EditorScreen(
                 TimelinePanel(
                     project = uiState.project,
                     playheadMs = uiState.playheadMs,
+                    isPlaying = uiState.isPlaying,
                     timelineZoom = uiState.timelineZoom,
                     selectedClipId = uiState.selectedClipId,
                     selectedOverlayId = uiState.selectedOverlayId,
@@ -336,42 +397,54 @@ fun EditorScreen(
 }
 
 @Composable
-private fun ToolbarButton(label: String, onClick: () -> Unit) {
-    Box(
+private fun ToolbarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Column(
         modifier = Modifier
-            .height(44.dp)
+            .widthIn(min = 58.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(PolyculeColors.WarmDarkElevated)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = PolyculeColors.TransBlue,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = PolyculeColors.White,
         )
     }
 }
 
 @Composable
-private fun StripActionText(label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun StripIconAction(
+    icon: ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
     Box(
         modifier = Modifier
-            .height(36.dp)
+            .size(38.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(
                 if (enabled) PolyculeColors.WarmDarkElevated else PolyculeColors.WarmDark,
             )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Spacer(modifier = Modifier.width(0.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (enabled) PolyculeColors.White else PolyculeColors.MutedOnDark.copy(0.4f),
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) PolyculeColors.White else PolyculeColors.MutedOnDark.copy(0.35f),
+            modifier = Modifier.size(20.dp),
         )
     }
 }

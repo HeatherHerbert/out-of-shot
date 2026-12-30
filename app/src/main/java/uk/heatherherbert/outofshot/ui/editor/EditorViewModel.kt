@@ -246,6 +246,23 @@ class EditorViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(playheadMs = positionMs.coerceIn(0L, maxDuration))
     }
 
+    /** Advances the playhead atomically by [deltaMs] using the latest state. */
+    fun advancePlayhead(deltaMs: Long) {
+        val current = _uiState.value
+        if (!current.isPlaying) {
+            return
+        }
+        val step = TimelineOperations.advancePlayhead(
+            currentMs = current.playheadMs,
+            deltaMs = deltaMs,
+            totalDurationMs = current.totalDurationMs,
+        )
+        _uiState.value = current.copy(
+            playheadMs = step.nextPositionMs,
+            isPlaying = !step.reachedEnd,
+        )
+    }
+
     fun togglePlayback() {
         _uiState.value = _uiState.value.copy(isPlaying = !_uiState.value.isPlaying)
     }

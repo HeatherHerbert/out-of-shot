@@ -1,5 +1,6 @@
 package uk.heatherherbert.outofshot.ui.editor
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -30,14 +32,19 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import uk.heatherherbert.outofshot.R
 import uk.heatherherbert.outofshot.domain.editor.TimelineOperations
 import uk.heatherherbert.outofshot.domain.model.OverlayItem
 import uk.heatherherbert.outofshot.domain.model.ProjectState
+import uk.heatherherbert.outofshot.domain.model.VideoClip
+import uk.heatherherbert.outofshot.ui.common.rememberMediaThumbnail
 import uk.heatherherbert.outofshot.ui.theme.PolyculeColors
 import uk.heatherherbert.outofshot.util.TimecodeFormatter
 
@@ -45,12 +52,14 @@ private const val BASE_DP_PER_SECOND = 48f
 
 /**
  * Multi-track timeline mirroring InShot's bottom strip: fixed `+` and Mute controls on the left,
- * timecode ruler, stacked overlay/effect/audio bars, main video track, and centre playhead.
+ * timecode ruler, stacked overlay/effect/audio bars, main video track with thumbnails, and a
+ * synced playhead indicator that scrolls smoothly during playback and scrubs when dragged.
  */
 @Composable
 fun TimelinePanel(
     project: ProjectState,
     playheadMs: Long,
+    isPlaying: Boolean,
     timelineZoom: Float,
     selectedClipId: String?,
     selectedOverlayId: String?,
@@ -71,22 +80,36 @@ fun TimelinePanel(
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
 
-    LaunchedEffect(scrollState, dpPerSecond, totalMs) {
-        snapshotFlow { scrollState.value }.collect { scrollPx ->
-            val currentMs = with(density) {
-                val dpValue = scrollPx.toDp().value
-                ((dpValue / dpPerSecond) * 1_000f).toLong().coerceIn(0L, totalMs)
+    // Keep timeline scrolled under the playhead while playing.
+    LaunchedEffect(playheadMs, isPlaying, dpPerSecond) {
+        if (isPlaying || !scrollState.isScrollInProgress) {
+            val targetPx = with(density) {
+                ((playheadMs / 1_000f) * dpPerSecond).dp.toPx().roundToInt()
             }
-            if (kotlin.math.abs(currentMs - playheadMs) > 120L) {
-                onSeek(currentMs)
+            if (kotlin.math.abs(scrollState.value - targetPx) > 2) {
+                scrollState.scrollTo(targetPx.coerceIn(0, scrollState.maxValue))
             }
         }
+    }
+
+    // Scrub playhead only when the user manually drags the timeline while paused.
+    LaunchedEffect(scrollState, dpPerSecond, totalMs, isPlaying) {
+        snapshotFlow { scrollState.value to scrollState.isScrollInProgress }
+            .collect { (scrollPx, dragging) ->
+                if (dragging && !isPlaying) {
+                    val currentMs = with(density) {
+                        val dpValue = scrollPx.toDp().value
+                        ((dpValue / dpPerSecond) * 1_000f).toLong().coerceIn(0L, totalMs)
+                    }
+                    onSeek(currentMs)
+                }
+            }
     }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(176.dp)
+            .height(182.dp)
             .background(PolyculeColors.WarmDarkElevated)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -140,7 +163,7 @@ fun TimelinePanel(
             Column(
                 modifier = Modifier
                     .horizontalScroll(scrollState)
-                    .padding(end = 160.dp),
+                    .padding(end = 260.dp),
             ) {
                 // Timecode ruler.
                 Row(
@@ -248,58 +271,23 @@ fun TimelinePanel(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Main video track.
+                // Main video track with thumbnails.
                 Row(
-                    modifier = Modifier.height(50.dp),
+                    modifier = Modifier.height(52.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     project.videoClips.forEach { clip ->
                         val widthDp = ((clip.effectiveDurationMs / 1_000f) * dpPerSecond)
-                            .coerceAtLeast(52f).dp
-                        val isSelected = clip.id == selectedClipId
-                        Box(
+                            .coerceAtLeast(56f).dp
+                        VideoClipBlock(
+                            clip = clip,
+                            isSelected = clip.id == selectedClipId,
+                            onClick = { onSelectClip(clip.id) },
                             modifier = Modifier
                                 .width(widthDp)
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (clip.isMissing) {
-                                        PolyculeColors.ErrorWarm.copy(alpha = 0.25f)
-                                    } else {
-                                        PolyculeColors.WarmDarkSurface
-                                    },
-                                )
-                                .border(
-                                    width = if (isSelected) 2.5.dp else 1.dp,
-                                    color = if (isSelected) {
-                                        PolyculeColors.TransBlue
-                                    } else {
-                                        PolyculeColors.MutedOnDark.copy(alpha = 0.3f)
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                )
-                                .clickable { onSelectClip(clip.id) }
-                                .padding(horizontal = 8.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            Column {
-                                Text(
-                                    text = clip.displayName,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = PolyculeColors.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = TimecodeFormatter.formatWithTenths(
-                                        clip.effectiveDurationMs,
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = PolyculeColors.TransBlue,
-                                )
-                            }
-                        }
+                                .height(50.dp),
+                        )
                     }
                 }
 
@@ -312,12 +300,83 @@ fun TimelinePanel(
                 )
             }
 
-            // Fixed left-aligned white playhead indicator.
+            // Crisp playhead indicator line with rounded top cap.
+            Column(
+                modifier = Modifier.fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 8.dp, height = 8.dp)
+                        .clip(CircleShape)
+                        .background(PolyculeColors.TransBlue),
+                )
+                Box(
+                    modifier = Modifier
+                        .width(2.5.dp)
+                        .weight(1f)
+                        .background(PolyculeColors.White),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoClipBlock(
+    clip: VideoClip,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val thumb = rememberMediaThumbnail(uriString = clip.uriString, kind = clip.kind)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (clip.isMissing) {
+                    PolyculeColors.ErrorWarm.copy(alpha = 0.25f)
+                } else {
+                    PolyculeColors.WarmDarkSurface
+                },
+            )
+            .border(
+                width = if (isSelected) 2.5.dp else 1.dp,
+                color = if (isSelected) {
+                    PolyculeColors.TransBlue
+                } else {
+                    PolyculeColors.MutedOnDark.copy(alpha = 0.3f)
+                },
+                shape = RoundedCornerShape(10.dp),
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (thumb != null) {
+            Image(
+                bitmap = thumb,
+                contentDescription = clip.displayName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
             Box(
                 modifier = Modifier
-                    .width(2.dp)
-                    .fillMaxHeight()
-                    .background(PolyculeColors.White),
+                    .fillMaxSize()
+                    .background(PolyculeColors.WarmDark.copy(alpha = 0.42f)),
+            )
+        }
+        Column(modifier = Modifier.padding(horizontal = 8.dp)) {
+            Text(
+                text = clip.displayName,
+                style = MaterialTheme.typography.labelSmall,
+                color = PolyculeColors.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = TimecodeFormatter.formatWithTenths(clip.effectiveDurationMs),
+                style = MaterialTheme.typography.labelSmall,
+                color = PolyculeColors.TransBlue,
             )
         }
     }
@@ -326,7 +385,7 @@ fun TimelinePanel(
 @Composable
 private fun TimelinePill(
     label: String,
-    color: androidx.compose.ui.graphics.Color,
+    color: Color,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

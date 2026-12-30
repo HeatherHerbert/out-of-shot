@@ -9,10 +9,30 @@ import uk.heatherherbert.outofshot.domain.model.OverlayItem
 import uk.heatherherbert.outofshot.domain.model.ProjectState
 import uk.heatherherbert.outofshot.domain.model.VideoClip
 
+/** Result of advancing the playback position by one tick. */
+data class PlayheadStep(val nextPositionMs: Long, val reachedEnd: Boolean)
+
 /**
  * Pure, side-effect-free timeline editing operations returning updated [ProjectState] copies.
  */
 object TimelineOperations {
+    /**
+     * Advances [currentMs] by [deltaMs] within `0..totalDurationMs`.
+     *
+     * When the end of the timeline is reached, resets to `0L` and flags [PlayheadStep.reachedEnd].
+     */
+    fun advancePlayhead(currentMs: Long, deltaMs: Long, totalDurationMs: Long): PlayheadStep {
+        if (totalDurationMs <= 0L) {
+            return PlayheadStep(nextPositionMs = 0L, reachedEnd = true)
+        }
+        val next = currentMs.coerceAtLeast(0L) + deltaMs.coerceAtLeast(0L)
+        return if (next >= totalDurationMs) {
+            PlayheadStep(nextPositionMs = 0L, reachedEnd = true)
+        } else {
+            PlayheadStep(nextPositionMs = next, reachedEnd = false)
+        }
+    }
+
     /** Returns the total timeline duration across main video clips (or overlays if empty). */
     fun totalDurationMs(state: ProjectState): Long {
         val videoTotal = state.videoClips.sumOf { it.effectiveDurationMs }

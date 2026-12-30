@@ -1,6 +1,7 @@
 package uk.heatherherbert.outofshot.domain.editor
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -121,5 +122,32 @@ class TimelineOperationsTest {
         val index = TimelineOperations.findClipIndexAt(baseProject().videoClips, 12_000L)
         assertNotNull(index)
         assertEquals(1, index)
+    }
+
+    @Test
+    fun advancePlayhead_advancesAcrossTicksAndStopsAtEnd() {
+        val step1 = TimelineOperations.advancePlayhead(
+            currentMs = 0L,
+            deltaMs = 50L,
+            totalDurationMs = 150L,
+        )
+        assertEquals(50L, step1.nextPositionMs)
+        assertFalse(step1.reachedEnd)
+
+        val step2 = TimelineOperations.advancePlayhead(
+            currentMs = step1.nextPositionMs,
+            deltaMs = 50L,
+            totalDurationMs = 150L,
+        )
+        assertEquals(100L, step2.nextPositionMs)
+        assertFalse(step2.reachedEnd)
+
+        val step3 = TimelineOperations.advancePlayhead(
+            currentMs = step2.nextPositionMs,
+            deltaMs = 50L,
+            totalDurationMs = 150L,
+        )
+        assertEquals(0L, step3.nextPositionMs)
+        assertTrue(step3.reachedEnd)
     }
 }
