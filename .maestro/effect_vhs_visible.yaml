@@ -3,6 +3,9 @@ appId: uk.heatherherbert.outofshot
 - launchApp
 - tapOn: "New Project"
 - tapOn: "Blank"
+- swipe:
+    start: "90%, 69%"
+    end: "10%, 69%"
 - tapOn: "Effect"
 - tapOn: "Glitch"
 - tapOn: "VHS"

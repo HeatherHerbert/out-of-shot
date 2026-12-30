@@ -412,11 +412,27 @@ private fun VideoClipBlock(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = TimecodeFormatter.formatWithTenths(clip.effectiveDurationMs),
-                style = MaterialTheme.typography.labelSmall,
-                color = PolyculeColors.TransBlue,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = TimecodeFormatter.formatWithTenths(clip.effectiveDurationMs),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PolyculeColors.TransBlue,
+                )
+                if (clip.isReversed) {
+                    Text(
+                        text = "REV",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PolyculeColors.WarmDark,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(PolyculeColors.TransPink)
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    )
+                }
+            }
         }
         if (isSelected) {
             TrimHandle(

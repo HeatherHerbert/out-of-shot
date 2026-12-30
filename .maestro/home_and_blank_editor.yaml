@@ -9,7 +9,7 @@ appId: uk.heatherherbert.outofshot
 - assertVisible: "Export"
 - tapOn: "Canvas"
 - assertVisible: "Aspect Ratio"
-- tapOn: "16:9"
+- tapOn: "1:1"
 - back
 - tapOn: "Text"
 - inputText: "Hello Out of Shot"

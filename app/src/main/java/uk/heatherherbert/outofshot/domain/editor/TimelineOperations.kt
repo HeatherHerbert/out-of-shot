@@ -46,6 +46,23 @@ object TimelineOperations {
         return maxOf(audioMax, overlayMax, effectMax)
     }
 
+    /**
+     * Maps a timeline offset [offsetWithinClipMs] into the clip's source playback position.
+     *
+     * Plays forward from [VideoClip.trimStartMs] normally, or backward from [VideoClip.trimEndMs]
+     * when [VideoClip.isReversed] is true.
+     */
+    fun resolveClipPlaybackPositionMs(clip: VideoClip, offsetWithinClipMs: Long): Long {
+        val scaledOffset = (offsetWithinClipMs.coerceAtLeast(0L) * clip.speed.coerceIn(0.1f, 10f))
+            .toLong()
+        val maxEnd = clip.trimEndMs.coerceAtLeast(clip.trimStartMs)
+        return if (clip.isReversed) {
+            (maxEnd - scaledOffset).coerceIn(clip.trimStartMs, maxEnd)
+        } else {
+            (clip.trimStartMs + scaledOffset).coerceIn(clip.trimStartMs, maxEnd)
+        }
+    }
+
     /** Returns the timeline start offset in milliseconds for each clip in order. */
     fun clipOffsetsMs(clips: List<VideoClip>): List<Long> {
         var cursor = 0L

@@ -5,10 +5,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import uk.heatherherbert.outofshot.domain.model.AudioClip
+import uk.heatherherbert.outofshot.domain.model.EffectCategory
+import uk.heatherherbert.outofshot.domain.model.EffectRange
 import uk.heatherherbert.outofshot.domain.model.MediaKind
 import uk.heatherherbert.outofshot.domain.model.OverlayItem
 import uk.heatherherbert.outofshot.domain.model.ProjectState
 import uk.heatherherbert.outofshot.domain.model.VideoClip
+import uk.heatherherbert.outofshot.domain.model.VideoEffectType
 
 class TimelineOperationsTest {
     private fun baseProject(): ProjectState = ProjectState(
@@ -194,5 +198,79 @@ class TimelineOperationsTest {
         assertEquals("eight nine ten", segments[1].text)
         assertEquals(0L, segments[0].startMs)
         assertEquals(3_000L, segments[1].startMs)
+    }
+
+    @Test
+    fun resolveClipPlaybackPositionMs_playsBackwardWhenReversed() {
+        val clip = VideoClip(
+            id = "rev1",
+            uriString = "content://video/rev",
+            displayName = "rev.mp4",
+            kind = MediaKind.VIDEO,
+            sourceDurationMs = 10_000L,
+            trimStartMs = 2_000L,
+            trimEndMs = 8_000L,
+            isReversed = false,
+        )
+        assertEquals(3_500L, TimelineOperations.resolveClipPlaybackPositionMs(clip, 1_500L))
+
+        val reversed = clip.copy(isReversed = true)
+        assertEquals(8_000L, TimelineOperations.resolveClipPlaybackPositionMs(reversed, 0L))
+        assertEquals(6_500L, TimelineOperations.resolveClipPlaybackPositionMs(reversed, 1_500L))
+        assertEquals(2_000L, TimelineOperations.resolveClipPlaybackPositionMs(reversed, 9_000L))
+    }
+
+    @Test
+    fun moveAndResizeAudioAndEffects_respectBoundsAndLayerOrdering() {
+        val audio = AudioClip(
+            id = "a1",
+            uriString = "content://audio/1",
+            title = "Beat",
+            sourceDurationMs = 10_000L,
+            timelineStartMs = 1_000L,
+        )
+        val effect = EffectRange(
+            id = "ef1",
+            effect = VideoEffectType.VHS,
+            category = EffectCategory.GLITCH,
+            startMs = 500L,
+            durationMs = 2_000L,
+        )
+        var state = TimelineOperations.addAudioClip(baseProject(), audio)
+        state = TimelineOperations.addEffectRange(state, effect)
+
+        state = TimelineOperations.moveAudioClip(state, "a1", deltaMs = 500L)
+        assertEquals(1_500L, state.audioClips.first().timelineStartMs)
+
+        state =
+            TimelineOperations.resizeAudioClip(
+                state,
+                "a1",
+                deltaStartMs = 1_000L,
+                deltaEndMs = -2_000L,
+            )
+        assertEquals(1_000L, state.audioClips.first().trimStartMs)
+        assertEquals(8_000L, state.audioClips.first().trimEndMs)
+
+        state = TimelineOperations.moveEffectRange(state, "ef1", deltaMs = -1_000L)
+        assertEquals(0L, state.effectRanges.first().startMs)
+
+        state =
+            TimelineOperations.resizeEffectRange(
+                state,
+                "ef1",
+                deltaStartMs = 0L,
+                deltaEndMs = 1_500L,
+            )
+        assertEquals(3_500L, state.effectRanges.first().durationMs)
+
+        val t1 = OverlayItem.Text(id = "t1", text = "One", startMs = 0L, zIndex = 10)
+        val t2 = OverlayItem.Text(id = "t2", text = "Two", startMs = 0L, zIndex = 11)
+        state = TimelineOperations.addOverlay(state, t1)
+        state = TimelineOperations.addOverlay(state, t2)
+        state = TimelineOperations.bringOverlayToFront(state, "t1")
+        val t1Z = state.overlays.first { it.id == "t1" }.zIndex
+        val t2Z = state.overlays.first { it.id == "t2" }.zIndex
+        assertTrue(t1Z > t2Z)
     }
 }

@@ -339,7 +339,13 @@ fun EditorScreen(
                     ToolbarButton(EditorIcons.Flip, stringResource(R.string.tool_flip)) {
                         viewModel.flipSelectedClipHorizontal()
                     }
-                    ToolbarButton(EditorIcons.Reverse, stringResource(R.string.tool_reverse)) {
+                    val selectedClip = uiState.project.videoClips
+                        .firstOrNull { it.id == uiState.selectedClipId }
+                    ToolbarButton(
+                        icon = EditorIcons.Reverse,
+                        label = stringResource(R.string.tool_reverse),
+                        isActive = selectedClip?.isReversed == true,
+                    ) {
                         viewModel.toggleSelectedClipReverse()
                     }
                     ToolbarButton(
@@ -421,12 +427,19 @@ fun EditorScreen(
 }
 
 @Composable
-private fun ToolbarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun ToolbarButton(
+    icon: ImageVector,
+    label: String,
+    isActive: Boolean = false,
+    onClick: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .widthIn(min = 58.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(PolyculeColors.WarmDarkElevated)
+            .background(
+                if (isActive) PolyculeColors.TransBlue else PolyculeColors.WarmDarkElevated,
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -435,14 +448,14 @@ private fun ToolbarButton(icon: ImageVector, label: String, onClick: () -> Unit)
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = PolyculeColors.TransBlue,
+            tint = if (isActive) PolyculeColors.WarmDark else PolyculeColors.TransBlue,
             modifier = Modifier.size(20.dp),
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = PolyculeColors.White,
+            color = if (isActive) PolyculeColors.WarmDark else PolyculeColors.White,
         )
     }
 }

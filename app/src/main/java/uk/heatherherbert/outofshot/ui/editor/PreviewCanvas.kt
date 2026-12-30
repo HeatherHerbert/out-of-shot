@@ -136,20 +136,37 @@ fun PreviewCanvas(
         }
     }
 
-    LaunchedEffect(isPlaying, activeClip?.speed, activeClip?.volume, project.clipAudioMuted) {
+    LaunchedEffect(
+        isPlaying,
+        activeClip?.speed,
+        activeClip?.volume,
+        activeClip?.isReversed,
+        project.clipAudioMuted,
+    ) {
         player.setPlaybackSpeed(activeClip?.speed ?: 1.0f)
-        player.volume = if (project.clipAudioMuted || activeClip?.isMuted == true) {
+        player.volume = if (
+            project.clipAudioMuted ||
+            activeClip?.isMuted == true ||
+            activeClip?.isReversed == true
+        ) {
             0f
         } else {
             activeClip?.volume ?: 1.0f
         }
-        player.playWhenReady = isPlaying
+        // Reversed playback steps frames backward via seekTo on each playhead tick.
+        player.playWhenReady = isPlaying && activeClip?.isReversed != true
     }
 
-    LaunchedEffect(playheadMs, activeClipStartMs, isPlaying) {
-        if (!isPlaying && activeClip?.kind == MediaKind.VIDEO) {
-            val localMs = (playheadMs - activeClipStartMs).coerceAtLeast(0L)
-            player.seekTo(localMs)
+    LaunchedEffect(playheadMs, activeClipStartMs, isPlaying, activeClip?.isReversed) {
+        if (activeClip?.kind == MediaKind.VIDEO && (!isPlaying || activeClip.isReversed)) {
+            val offsetInClip = (playheadMs - activeClipStartMs).coerceAtLeast(0L)
+            val sourcePosMs = TimelineOperations.resolveClipPlaybackPositionMs(
+                clip = activeClip,
+                offsetWithinClipMs = offsetInClip,
+            )
+            // MediaItem clipping starts at trimStartMs, so ExoPlayer position is relative to it.
+            val playerLocalMs = (sourcePosMs - activeClip.trimStartMs).coerceAtLeast(0L)
+            player.seekTo(playerLocalMs)
         }
     }
 
@@ -318,6 +335,20 @@ fun PreviewCanvas(
                 activeEffects = activeEffects,
                 playheadMs = playheadMs,
             )
+
+            if (activeClip?.isReversed == true) {
+                Text(
+                    text = "REV",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PolyculeColors.WarmDark,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(PolyculeColors.TransPink)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
 
             visibleOverlays.forEach { overlay ->
                 val isSelected = overlay.id == selectedOverlayId
