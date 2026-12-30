@@ -2,6 +2,7 @@ package uk.heatherherbert.outofshot.ui.editor
 
 import android.view.ViewGroup
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
@@ -52,6 +54,7 @@ import uk.heatherherbert.outofshot.domain.model.MediaKind
 import uk.heatherherbert.outofshot.domain.model.OverlayFont
 import uk.heatherherbert.outofshot.domain.model.OverlayItem
 import uk.heatherherbert.outofshot.domain.model.ProjectState
+import uk.heatherherbert.outofshot.ui.common.rememberMediaThumbnail
 import uk.heatherherbert.outofshot.ui.theme.BangersFontFamily
 import uk.heatherherbert.outofshot.ui.theme.FredokaFontFamily
 import uk.heatherherbert.outofshot.ui.theme.NunitoSansFontFamily
@@ -204,6 +207,11 @@ fun PreviewCanvas(
                         },
                 )
             } else {
+                val imageThumb = if (activeClip.kind == MediaKind.IMAGE && !activeClip.isMissing) {
+                    rememberMediaThumbnail(uriString = activeClip.uriString, kind = MediaKind.IMAGE)
+                } else {
+                    null
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -216,19 +224,40 @@ fun PreviewCanvas(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = if (activeClip.isMissing) {
-                            stringResource(R.string.home_missing_media_badge)
-                        } else {
-                            activeClip.displayName
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (activeClip.isMissing) {
-                            PolyculeColors.ErrorWarm
-                        } else {
-                            PolyculeColors.TransPink
-                        },
-                    )
+                    if (imageThumb != null) {
+                        Image(
+                            bitmap = imageThumb,
+                            contentDescription = activeClip.displayName,
+                            contentScale = if (project.canvas.fitMode == CanvasFitMode.FILL) {
+                                ContentScale.Crop
+                            } else {
+                                ContentScale.Fit
+                            },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    rotationZ = activeClip.rotationDegrees.toFloat()
+                                    scaleX = (if (activeClip.flipHorizontal) -1f else 1f) *
+                                        activeClip.cropZoom
+                                    scaleY = (if (activeClip.flipVertical) -1f else 1f) *
+                                        activeClip.cropZoom
+                                },
+                        )
+                    } else {
+                        Text(
+                            text = if (activeClip.isMissing) {
+                                stringResource(R.string.home_missing_media_badge)
+                            } else {
+                                activeClip.displayName
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (activeClip.isMissing) {
+                                PolyculeColors.ErrorWarm
+                            } else {
+                                PolyculeColors.TransPink
+                            },
+                        )
+                    }
                 }
             }
 

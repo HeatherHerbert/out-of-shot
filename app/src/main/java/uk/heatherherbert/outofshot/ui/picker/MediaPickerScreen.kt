@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +50,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +63,7 @@ import uk.heatherherbert.outofshot.data.media.DeviceMediaItem
 import uk.heatherherbert.outofshot.data.media.MediaPickerFilter
 import uk.heatherherbert.outofshot.domain.model.DEFAULT_STILL_DURATION_MS
 import uk.heatherherbert.outofshot.domain.model.MediaKind
+import uk.heatherherbert.outofshot.ui.common.rememberMediaThumbnail
 import uk.heatherherbert.outofshot.ui.theme.PolyculeColors
 import uk.heatherherbert.outofshot.util.TimecodeFormatter
 
@@ -356,6 +361,7 @@ private fun BlankCanvasTile(onClick: () -> Unit) {
 @Composable
 private fun MediaGridTile(item: DeviceMediaItem, selectionNumber: Int?, onClick: () -> Unit) {
     val isSelected = selectionNumber != null
+    val thumbnail = rememberMediaThumbnail(uriString = item.uriString, kind = item.kind)
     Box(
         modifier = Modifier
             .aspectRatio(1f)
@@ -368,17 +374,38 @@ private fun MediaGridTile(item: DeviceMediaItem, selectionNumber: Int?, onClick:
                     Modifier
                 },
             )
-            .clickable(onClick = onClick)
-            .padding(8.dp),
+            .clickable(onClick = onClick),
     ) {
-        Text(
-            text = item.displayName,
-            style = MaterialTheme.typography.labelSmall,
-            color = PolyculeColors.White,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.CenterStart),
-        )
+        if (thumbnail != null) {
+            Image(
+                bitmap = thumbnail,
+                contentDescription = item.displayName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, PolyculeColors.WarmDark.copy(0.85f)),
+                        ),
+                    ),
+            )
+        } else {
+            Text(
+                text = item.displayName,
+                style = MaterialTheme.typography.labelSmall,
+                color = PolyculeColors.MutedOnDark,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(8.dp),
+            )
+        }
         if (item.kind == MediaKind.VIDEO) {
             Text(
                 text = TimecodeFormatter.formatShort(item.durationMs),
@@ -386,6 +413,7 @@ private fun MediaGridTile(item: DeviceMediaItem, selectionNumber: Int?, onClick:
                 color = PolyculeColors.White,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
+                    .padding(6.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(PolyculeColors.WarmDark.copy(alpha = 0.78f))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
@@ -395,6 +423,7 @@ private fun MediaGridTile(item: DeviceMediaItem, selectionNumber: Int?, onClick:
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .padding(6.dp)
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(PolyculeColors.TransBlue),

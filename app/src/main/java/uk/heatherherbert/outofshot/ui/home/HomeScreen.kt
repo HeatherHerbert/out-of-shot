@@ -1,6 +1,7 @@
 package uk.heatherherbert.outofshot.ui.home
 
 import android.content.Intent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +58,8 @@ import java.util.Date
 import uk.heatherherbert.outofshot.R
 import uk.heatherherbert.outofshot.data.preferences.TELEPROMPTER_REPO_URL
 import uk.heatherherbert.outofshot.data.repository.DraftSummary
+import uk.heatherherbert.outofshot.domain.model.MediaKind
+import uk.heatherherbert.outofshot.ui.common.rememberMediaThumbnail
 import uk.heatherherbert.outofshot.ui.theme.PolyculeColors
 import uk.heatherherbert.outofshot.util.TimecodeFormatter
 
@@ -321,6 +325,10 @@ private fun DraftCard(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val draftThumb = rememberMediaThumbnail(
+                uriString = draft.thumbnailUri,
+                kind = MediaKind.VIDEO,
+            )
             Box(
                 modifier = Modifier
                     .size(width = 56.dp, height = 56.dp)
@@ -328,11 +336,20 @@ private fun DraftCard(
                     .background(PolyculeColors.WarmDarkSurface),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = null,
-                    tint = PolyculeColors.TransPink,
-                )
+                if (draftThumb != null) {
+                    Image(
+                        bitmap = draftThumb,
+                        contentDescription = draft.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = PolyculeColors.TransPink,
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
