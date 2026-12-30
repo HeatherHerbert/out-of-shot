@@ -1,5 +1,6 @@
 package uk.heatherherbert.outofshot.ui.home
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,12 +46,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import java.text.DateFormat
 import java.util.Date
 import uk.heatherherbert.outofshot.R
+import uk.heatherherbert.outofshot.data.preferences.TELEPROMPTER_REPO_URL
 import uk.heatherherbert.outofshot.data.repository.DraftSummary
 import uk.heatherherbert.outofshot.ui.theme.PolyculeColors
 import uk.heatherherbert.outofshot.util.TimecodeFormatter
@@ -59,6 +63,8 @@ import uk.heatherherbert.outofshot.util.TimecodeFormatter
 @Composable
 fun HomeScreen(
     drafts: List<DraftSummary>,
+    showTeleprompterPromo: Boolean,
+    onDismissTeleprompterPromo: () -> Unit,
     onNewProject: () -> Unit,
     onOpenDraft: (String) -> Unit,
     onRenameDraft: (String, String) -> Unit,
@@ -66,6 +72,7 @@ fun HomeScreen(
     onDeleteDraft: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     var renameTarget by remember { mutableStateOf<DraftSummary?>(null) }
     var deleteTarget by remember { mutableStateOf<DraftSummary?>(null) }
 
@@ -157,6 +164,54 @@ fun HomeScreen(
                 TextButton(onClick = { deleteTarget = null }) {
                     Text(
                         text = stringResource(R.string.home_cancel),
+                        color = PolyculeColors.MutedOnDark,
+                    )
+                }
+            },
+        )
+    }
+
+    if (showTeleprompterPromo) {
+        AlertDialog(
+            onDismissRequest = onDismissTeleprompterPromo,
+            containerColor = PolyculeColors.WarmDarkElevated,
+            title = {
+                Text(
+                    text = stringResource(R.string.promo_teleprompter_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = PolyculeColors.TransPink,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.promo_teleprompter_body),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = PolyculeColors.White,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDismissTeleprompterPromo()
+                        val viewIntent = Intent(
+                            Intent.ACTION_VIEW,
+                            TELEPROMPTER_REPO_URL.toUri(),
+                        )
+                        context.startActivity(viewIntent)
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PolyculeColors.TransBlue,
+                        contentColor = PolyculeColors.WarmDark,
+                    ),
+                ) {
+                    Text(stringResource(R.string.promo_teleprompter_open))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissTeleprompterPromo) {
+                    Text(
+                        text = stringResource(R.string.promo_teleprompter_dismiss),
                         color = PolyculeColors.MutedOnDark,
                     )
                 }

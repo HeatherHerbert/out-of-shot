@@ -160,4 +160,9 @@
     <string name="export_channel_desc">Shows progress while Out of Shot exports your video.</string>
     <string name="export_notification_title">Exporting video</string>
     <string name="export_notification_progress">%1$d%% complete</string>
+
+    <string name="promo_teleprompter_title">Fancy a free teleprompter too?</string>
+    <string name="promo_teleprompter_body">Since you\'re clearly into mobile video, I also made a free, offline, ad-free Teleprompter app for Android — handy for recording scripts straight to camera.\n\nYou won\'t see this pop-up again.</string>
+    <string name="promo_teleprompter_open">Check out Teleprompter</string>
+    <string name="promo_teleprompter_dismiss">No thanks</string>
 </resources>

@@ -8,11 +8,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.launch
+import uk.heatherherbert.outofshot.data.preferences.PromoPreferences
 import uk.heatherherbert.outofshot.ui.editor.EditorScreen
 import uk.heatherherbert.outofshot.ui.editor.EditorViewModel
 import uk.heatherherbert.outofshot.ui.home.HomeScreen
@@ -30,8 +34,16 @@ private const val ROUTE_EDITOR = "editor"
 @AndroidEntryPoint
 @UnstableApi
 class MainActivity : ComponentActivity() {
+    @Inject
+    lateinit var promoPreferences: PromoPreferences
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            lifecycleScope.launch {
+                promoPreferences.recordAppLaunch()
+            }
+        }
         enableEdgeToEdge()
         setContent {
             OutOfShotTheme {
@@ -51,8 +63,12 @@ private fun OutOfShotApp() {
         composable(ROUTE_HOME) {
             val homeViewModel: HomeViewModel = hiltViewModel()
             val drafts by homeViewModel.drafts.collectAsStateWithLifecycle()
+            val showTeleprompterPromo by homeViewModel.showTeleprompterPromo
+                .collectAsStateWithLifecycle()
             HomeScreen(
                 drafts = drafts,
+                showTeleprompterPromo = showTeleprompterPromo,
+                onDismissTeleprompterPromo = homeViewModel::dismissTeleprompterPromo,
                 onNewProject = { navController.navigate(ROUTE_PICKER_NEW) },
                 onOpenDraft = { draftId ->
                     editorViewModel.loadDraft(draftId)
