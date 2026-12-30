@@ -49,10 +49,7 @@ class OfflineSfxLibrary @Inject constructor(
         Uri.fromFile(wavFile)
     }
 
-    private fun writeSineSweepWav(
-        target: File,
-        sfx: BundledSfx,
-    ) {
+    private fun writeSineSweepWav(target: File, sfx: BundledSfx) {
         val sampleRate = 44_100
         val sampleCount = ((sampleRate * sfx.durationMs) / 1_000L).toInt().coerceAtLeast(1_000)
         val dataBytes = sampleCount * 2

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,7 +30,9 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -67,6 +70,8 @@ import uk.heatherherbert.outofshot.domain.model.FilterPreset
 import uk.heatherherbert.outofshot.domain.model.MediaKind
 import uk.heatherherbert.outofshot.domain.model.OverlayFont
 import uk.heatherherbert.outofshot.domain.model.OverlayItem
+import uk.heatherherbert.outofshot.domain.model.PipBlendMode
+import uk.heatherherbert.outofshot.domain.model.PipMaskShape
 import uk.heatherherbert.outofshot.domain.model.ProjectState
 import uk.heatherherbert.outofshot.domain.model.VideoEffectType
 import uk.heatherherbert.outofshot.ui.common.rememberMediaThumbnail
@@ -361,6 +366,7 @@ fun PreviewCanvas(
 
                     else -> InteractiveOverlayLayer(
                         overlay = overlay,
+                        playheadMs = playheadMs,
                         isSelected = isSelected,
                         onSelect = { onSelectOverlay(overlay.id) },
                         onTransform = { dx, dy, zoom, rot ->
@@ -620,11 +626,13 @@ private fun LiveVisualEffectsOverlay(
 @Composable
 private fun InteractiveOverlayLayer(
     overlay: OverlayItem,
+    playheadMs: Long,
     isSelected: Boolean,
     onSelect: () -> Unit,
     onTransform: (Float, Float, Float, Float) -> Unit,
 ) {
     val borderColor = if (isSelected) PolyculeColors.TransBlue else Color.Transparent
+    val evaluated = TimelineOperations.evaluateOverlayTransformAt(overlay, playheadMs)
     val pipStretchX = if (overlay is OverlayItem.Pip) overlay.scaleX else 1f
     val pipStretchY = if (overlay is OverlayItem.Pip) overlay.scaleY else 1f
     val pipSkewX = if (overlay is OverlayItem.Pip) overlay.skewX else 0f
@@ -634,15 +642,15 @@ private fun InteractiveOverlayLayer(
         modifier = Modifier
             .offset {
                 IntOffset(
-                    x = (overlay.offsetX * 260f).roundToInt(),
-                    y = (overlay.offsetY * 360f).roundToInt(),
+                    x = (evaluated.offsetX * 260f).roundToInt(),
+                    y = (evaluated.offsetY * 360f).roundToInt(),
                 )
             }
             .graphicsLayer {
-                scaleX = overlay.scale * pipStretchX
-                scaleY = overlay.scale * pipStretchY
-                rotationZ = overlay.rotationDegrees
-                alpha = overlay.opacity
+                scaleX = evaluated.scale * pipStretchX
+                scaleY = evaluated.scale * pipStretchY
+                rotationZ = evaluated.rotationDegrees
+                alpha = evaluated.opacity
             }
             .drawWithContent {
                 if (pipSkewX != 0f || pipSkewY != 0f) {
@@ -685,10 +693,22 @@ private fun InteractiveOverlayLayer(
             }
 
             is OverlayItem.Sticker -> {
-                Text(
-                    text = overlay.emojiOrLabel,
-                    fontSize = 44.sp,
-                )
+                val imageSticker = overlay.imageUriString?.let { uri ->
+                    rememberMediaThumbnail(uriString = uri, kind = MediaKind.IMAGE)
+                }
+                if (imageSticker != null) {
+                    Image(
+                        bitmap = imageSticker,
+                        contentDescription = overlay.emojiOrLabel,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(96.dp),
+                    )
+                } else {
+                    Text(
+                        text = overlay.emojiOrLabel,
+                        fontSize = 44.sp,
+                    )
+                }
             }
 
             is OverlayItem.Caption -> {
@@ -709,12 +729,42 @@ private fun InteractiveOverlayLayer(
                     uriString = overlay.uriString,
                     kind = overlay.kind,
                 )
+                val maskShape = when (overlay.maskShape) {
+                    PipMaskShape.NONE -> RoundedCornerShape(0.dp)
+                    PipMaskShape.ROUNDED -> RoundedCornerShape(14.dp)
+                    PipMaskShape.CIRCLE -> CircleShape
+                    PipMaskShape.PILL -> RoundedCornerShape(50)
+                }
+                val blendFilter = when (overlay.blendMode) {
+                    PipBlendMode.NORMAL -> null
+
+                    PipBlendMode.SCREEN -> ColorFilter.tint(
+                        Color.White.copy(alpha = 0.22f),
+                        BlendMode.Screen,
+                    )
+
+                    PipBlendMode.MULTIPLY -> ColorFilter.tint(
+                        PolyculeColors.WarmDarkElevated.copy(alpha = 0.35f),
+                        BlendMode.Multiply,
+                    )
+
+                    PipBlendMode.OVERLAY -> ColorFilter.tint(
+                        PolyculeColors.TransPink.copy(alpha = 0.25f),
+                        BlendMode.Overlay,
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .size(width = 160.dp, height = 160.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(PolyculeColors.WarmDarkSurface)
-                        .border(2.dp, PolyculeColors.TransPink, RoundedCornerShape(10.dp)),
+                        .clip(maskShape)
+                        .background(
+                            if (overlay.chromaKey.enabled) {
+                                Color.Transparent
+                            } else {
+                                PolyculeColors.WarmDarkSurface
+                            },
+                        )
+                        .border(2.dp, PolyculeColors.TransPink, maskShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (pipBitmap != null) {
@@ -722,6 +772,12 @@ private fun InteractiveOverlayLayer(
                             bitmap = pipBitmap,
                             contentDescription = overlay.displayName,
                             contentScale = ContentScale.Crop,
+                            colorFilter = blendFilter,
+                            alpha = if (overlay.chromaKey.enabled) {
+                                (1f - overlay.chromaKey.similarity * 0.4f).coerceIn(0.4f, 1f)
+                            } else {
+                                1f
+                            },
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {

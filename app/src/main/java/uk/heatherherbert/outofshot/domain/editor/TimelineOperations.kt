@@ -227,10 +227,7 @@ object TimelineOperations {
     }
 
     /** Evaluates an overlay's transform at [playheadMs], interpolating smoothly across keyframes. */
-    fun evaluateOverlayTransformAt(
-        overlay: OverlayItem,
-        playheadMs: Long,
-    ): EvaluatedTransform {
+    fun evaluateOverlayTransformAt(overlay: OverlayItem, playheadMs: Long): EvaluatedTransform {
         val keys = overlay.keyframes
         if (keys.isEmpty()) {
             return EvaluatedTransform(
@@ -272,7 +269,8 @@ object TimelineOperations {
                     offsetX = a.offsetX + (b.offsetX - a.offsetX) * t,
                     offsetY = a.offsetY + (b.offsetY - a.offsetY) * t,
                     scale = a.scale + (b.scale - a.scale) * t,
-                    rotationDegrees = a.rotationDegrees + (b.rotationDegrees - a.rotationDegrees) * t,
+                    rotationDegrees =
+                        a.rotationDegrees + (b.rotationDegrees - a.rotationDegrees) * t,
                     opacity = a.opacity + (b.opacity - a.opacity) * t,
                 )
             }

@@ -95,6 +95,32 @@ fun EditorScreen(
         }
     }
 
+    val replaceClipPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            val mime = context.contentResolver.getType(uri).orEmpty()
+            val kind = if (mime.startsWith("image/")) MediaKind.IMAGE else MediaKind.VIDEO
+            viewModel.replaceSelectedOrMissingClip(
+                DeviceMediaItem(
+                    id = System.currentTimeMillis(),
+                    uriString = uri.toString(),
+                    displayName = uri.lastPathSegment ?: "Replaced clip",
+                    kind = kind,
+                    durationMs = DEFAULT_STILL_DURATION_MS,
+                    bucketName = "Replaced",
+                    dateModifiedSeconds = System.currentTimeMillis() / 1_000L,
+                ),
+            )
+        }
+    }
+
     // Advance playhead atomically inside the ViewModel so playback never gets stuck on stale state.
     LaunchedEffect(uiState.isPlaying) {
         while (uiState.isPlaying) {
@@ -148,15 +174,41 @@ fun EditorScreen(
             }
 
             if (uiState.project.videoClips.any { it.isMissing }) {
-                Text(
-                    text = stringResource(R.string.editor_missing_media_banner),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = PolyculeColors.WarmDark,
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(PolyculeColors.ErrorWarm)
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                )
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.editor_missing_media_banner),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PolyculeColors.WarmDark,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(R.string.editor_replace),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = PolyculeColors.WarmDark,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(PolyculeColors.TransBlue)
+                            .clickable { replaceClipPicker.launch(arrayOf("video/*", "image/*")) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.editor_remove),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = PolyculeColors.White,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(PolyculeColors.WarmDark)
+                            .clickable(onClick = viewModel::removeMissingClips)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
             }
 
             // Preview Canvas.
@@ -365,6 +417,36 @@ fun EditorScreen(
                         stringResource(R.string.tool_duplicate),
                     ) {
                         viewModel.duplicateSelectedClip()
+                    }
+                    ToolbarButton(
+                        EditorIcons.Pip,
+                        stringResource(R.string.clip_replace),
+                    ) {
+                        replaceClipPicker.launch(arrayOf("video/*", "image/*"))
+                    }
+                    ToolbarButton(
+                        EditorIcons.Undo,
+                        stringResource(R.string.clip_move_left),
+                    ) {
+                        viewModel.moveSelectedClipLeft()
+                    }
+                    ToolbarButton(
+                        EditorIcons.Redo,
+                        stringResource(R.string.clip_move_right),
+                    ) {
+                        viewModel.moveSelectedClipRight()
+                    }
+                    ToolbarButton(
+                        EditorIcons.Crop,
+                        stringResource(R.string.timeline_zoom_out),
+                    ) {
+                        viewModel.setTimelineZoom(uiState.timelineZoom - 0.35f)
+                    }
+                    ToolbarButton(
+                        EditorIcons.Fullscreen,
+                        stringResource(R.string.timeline_zoom_in),
+                    ) {
+                        viewModel.setTimelineZoom(uiState.timelineZoom + 0.35f)
                     }
                     ToolbarButton(
                         EditorIcons.ChromaKey,

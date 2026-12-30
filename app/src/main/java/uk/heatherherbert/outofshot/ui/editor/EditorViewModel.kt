@@ -408,10 +408,7 @@ class EditorViewModel @Inject constructor(
     }
 
     /** Updates fade-in and fade-out durations on the selected video clip. */
-    fun updateSelectedClipFade(
-        fadeInMs: Long? = null,
-        fadeOutMs: Long? = null,
-    ) {
+    fun updateSelectedClipFade(fadeInMs: Long? = null, fadeOutMs: Long? = null) {
         val clipId = _uiState.value.selectedClipId ?: return
         commitEdit(
             TimelineOperations.updateVideoClip(_uiState.value.project, clipId) { clip ->
@@ -751,10 +748,7 @@ class EditorViewModel @Inject constructor(
     }
 
     /** Runs strictly on-device speech-to-text on the project's video sound and adds captions. */
-    fun generateAutoCaptions(
-        template: CaptionTemplate,
-        languageTag: String? = null,
-    ) {
+    fun generateAutoCaptions(template: CaptionTemplate, languageTag: String? = null) {
         if (_uiState.value.isGeneratingCaptions) {
             return
         }
