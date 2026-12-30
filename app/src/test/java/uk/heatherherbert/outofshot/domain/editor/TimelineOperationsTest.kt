@@ -1,0 +1,125 @@
+package uk.heatherherbert.outofshot.domain.editor
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import uk.heatherherbert.outofshot.domain.model.MediaKind
+import uk.heatherherbert.outofshot.domain.model.OverlayItem
+import uk.heatherherbert.outofshot.domain.model.ProjectState
+import uk.heatherherbert.outofshot.domain.model.VideoClip
+
+class TimelineOperationsTest {
+    private fun baseProject(): ProjectState = ProjectState(
+        id = "proj-1",
+        title = "Test",
+        createdAtMs = 1_000L,
+        updatedAtMs = 1_000L,
+        videoClips = listOf(
+            VideoClip(
+                id = "c1",
+                uriString = "content://video/1",
+                displayName = "clip1.mp4",
+                kind = MediaKind.VIDEO,
+                sourceDurationMs = 10_000L,
+            ),
+            VideoClip(
+                id = "c2",
+                uriString = "content://video/2",
+                displayName = "clip2.mp4",
+                kind = MediaKind.VIDEO,
+                sourceDurationMs = 6_000L,
+            ),
+        ),
+    )
+
+    @Test
+    fun totalDurationMs_sumsEffectiveClipDurations() {
+        val state = baseProject()
+        assertEquals(16_000L, TimelineOperations.totalDurationMs(state))
+    }
+
+    @Test
+    fun splitVideoClipAt_splitsInsideClipAndPreservesTotalDuration() {
+        val state = baseProject()
+        val split = TimelineOperations.splitVideoClipAt(
+            state = state,
+            playheadMs = 4_000L,
+            newIdProvider = { "c1-right" },
+        )
+
+        assertEquals(3, split.videoClips.size)
+        assertEquals(4_000L, split.videoClips[0].trimEndMs)
+        assertEquals("c1-right", split.videoClips[1].id)
+        assertEquals(4_000L, split.videoClips[1].trimStartMs)
+        assertEquals(16_000L, TimelineOperations.totalDurationMs(split))
+    }
+
+    @Test
+    fun splitVideoClipAt_respectsClipSpeed() {
+        val spedUp = baseProject().let { proj ->
+            TimelineOperations.updateVideoClip(proj, "c1") { it.copy(speed = 2.0f) }
+        }
+        val split = TimelineOperations.splitVideoClipAt(
+            state = spedUp,
+            playheadMs = 2_000L,
+            newIdProvider = { "c1-b" },
+        )
+        assertEquals(3, split.videoClips.size)
+        assertEquals(4_000L, split.videoClips[0].trimEndMs)
+        assertEquals(4_000L, split.videoClips[1].trimStartMs)
+    }
+
+    @Test
+    fun trimVideoClip_clampsToMinimumDurationAndSourceBounds() {
+        val trimmed = TimelineOperations.trimVideoClip(
+            state = baseProject(),
+            clipId = "c1",
+            newTrimStartMs = -500L,
+            newTrimEndMs = 99_999L,
+        )
+        assertEquals(0L, trimmed.videoClips[0].trimStartMs)
+        assertEquals(10_000L, trimmed.videoClips[0].trimEndMs)
+    }
+
+    @Test
+    fun reorderAndDuplicateAndDelete_updateClipSequence() {
+        val reordered = TimelineOperations.reorderVideoClip(baseProject(), 0, 1)
+        assertEquals(listOf("c2", "c1"), reordered.videoClips.map { it.id })
+
+        val duplicated = TimelineOperations.duplicateVideoClip(
+            reordered,
+            clipId = "c2",
+            newIdProvider = { "c2-dup" },
+        )
+        assertEquals(listOf("c2", "c2-dup", "c1"), duplicated.videoClips.map { it.id })
+
+        val deleted = TimelineOperations.deleteVideoClip(duplicated, "c2-dup")
+        assertEquals(listOf("c2", "c1"), deleted.videoClips.map { it.id })
+    }
+
+    @Test
+    fun toggleKeyframe_addsAndRemovesAtPlayhead() {
+        val textOverlay = OverlayItem.Text(
+            id = "t1",
+            text = "Hello",
+            startMs = 1_000L,
+            durationMs = 4_000L,
+        )
+        val withText = TimelineOperations.addOverlay(baseProject(), textOverlay)
+        val withKey = TimelineOperations.toggleKeyframe(withText, "t1", 2_500L)
+        val updated = withKey.overlays.first()
+        assertEquals(1, updated.keyframes.size)
+        assertEquals(1_500L, updated.keyframes.first().timeOffsetMs)
+
+        val removed = TimelineOperations.toggleKeyframe(withKey, "t1", 2_500L)
+        assertTrue(removed.overlays.first().keyframes.isEmpty())
+    }
+
+    @Test
+    fun findClipIndexAt_returnsExpectedIndex() {
+        val index = TimelineOperations.findClipIndexAt(baseProject().videoClips, 12_000L)
+        assertNotNull(index)
+        assertEquals(1, index)
+    }
+}
