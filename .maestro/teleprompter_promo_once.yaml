@@ -1,0 +1,14 @@
+appId: uk.heatherherbert.outofshot
+---
+- launchApp:
+    clearState: true
+- assertNotVisible: "Fancy a free teleprompter too?"
+- launchApp
+- launchApp
+- launchApp
+- launchApp
+- assertVisible: "Fancy a free teleprompter too?"
+- assertVisible: "You won't see this pop-up again."
+- tapOn: "No thanks"
+- launchApp
+- assertNotVisible: "Fancy a free teleprompter too?"

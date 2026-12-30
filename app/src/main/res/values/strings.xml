@@ -72,6 +72,7 @@
     <string name="tool_extract_audio">Extract</string>
     <string name="tool_transition">Transition</string>
     <string name="tool_chroma_key">Chroma Key</string>
+    <string name="tool_pip_transform">Stretch/Skew</string>
     <string name="tool_layer_front">Front</string>
     <string name="tool_layer_back">Back</string>
     <string name="tool_fade_in">Fade in</string>
@@ -141,6 +142,14 @@
     <string name="chroma_similarity">Similarity</string>
     <string name="chroma_smoothness">Smoothness</string>
 
+    <string name="pip_transform_title">Stretch &amp; Skew PIP</string>
+    <string name="pip_stretch_x">Width (Stretch X)</string>
+    <string name="pip_stretch_y">Height (Stretch Y)</string>
+    <string name="pip_skew_x">Skew Horizontal</string>
+    <string name="pip_skew_y">Skew Vertical</string>
+    <string name="pip_rotation">Rotation</string>
+    <string name="pip_select_hint">Select a PIP image on the preview or timeline first.</string>
+
     <string name="export_title">Export Video</string>
     <string name="export_resolution">Resolution</string>
     <string name="export_fps">Frame rate</string>
@@ -160,4 +169,9 @@
     <string name="export_channel_desc">Shows progress while Out of Shot exports your video.</string>
     <string name="export_notification_title">Exporting video</string>
     <string name="export_notification_progress">%1$d%% complete</string>
+
+    <string name="promo_teleprompter_title">Fancy a free teleprompter too?</string>
+    <string name="promo_teleprompter_body">Since you\'re clearly into mobile video, I also made a free, offline, ad-free Teleprompter app for Android — handy for recording scripts straight to camera.\n\nYou won\'t see this pop-up again.</string>
+    <string name="promo_teleprompter_open">Check out Teleprompter</string>
+    <string name="promo_teleprompter_dismiss">No thanks</string>
 </resources>

@@ -1,0 +1,15 @@
+appId: uk.heatherherbert.outofshot
+---
+- launchApp
+- tapOn: "New Project"
+- tapOn: "Blank"
+- repeat:
+    times: 3
+    commands:
+      - swipe:
+          start: "90%, 69%"
+          end: "10%, 69%"
+- tapOn: "Reverse"
+- assertVisible: "REV"
+- tapOn: "Reverse"
+- assertNotVisible: "REV"

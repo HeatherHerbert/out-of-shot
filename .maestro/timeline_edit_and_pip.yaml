@@ -1,0 +1,14 @@
+appId: uk.heatherherbert.outofshot
+---
+- launchApp
+- tapOn: "New Project"
+- tapOn: "Blank"
+- tapOn: "Effect"
+- assertVisible: "Basic"
+- tapOn: "Tremble"
+- back
+- tapOn: "Stretch/Skew"
+- assertVisible: "Stretch & Skew PIP"
+- back
+- tapOn: "Captions"
+- assertVisible: "Generate captions"

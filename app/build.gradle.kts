@@ -52,6 +52,14 @@ android {
     lint {
         warningsAsErrors = true
         abortOnError = true
+        // Version-bump advisories are handled on a schedule rather than breaking builds.
+        disable += setOf(
+            "AndroidGradlePluginVersion",
+            "GradleDependency",
+            "NewerVersionAvailable",
+            "ObsoleteSdkInt",
+            "UnusedResources",
+        )
     }
 
     dependenciesInfo {

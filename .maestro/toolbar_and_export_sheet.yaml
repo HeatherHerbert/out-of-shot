@@ -1,0 +1,16 @@
+appId: uk.heatherherbert.outofshot
+---
+- launchApp
+- tapOn: "New Project"
+- tapOn: "Blank"
+- tapOn: "Filter"
+- assertVisible: "Original"
+- tapOn: "Blush"
+- back
+- tapOn: "Captions"
+- assertVisible: "Auto Captions (On-Device)"
+- assertVisible: "All caption processing stays on your phone"
+- back
+- tapOn: "Doodle"
+- assertVisible: "Solid"
+- assertVisible: "Glow"
